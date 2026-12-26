@@ -2,6 +2,7 @@
 const SIM_SCALE = 0.25;       // the game world moves at one quarter speed
 const SURVIVE_TIME = 300;     // 5 real minutes to win
 const SPAWN_INTERVAL = 1;     // one enemy every real second
+const ENDLESS_SPAWN_MULT = 2; // endless: twice the spawn speed and twice the pack size
 const SPLASH_RATIO = 0.6;
 const ENEMY_ATTACK_SPEED_MULT = 7; // +250% boost, then doubled again
 const ENEMY_DAMAGE_MULT = 2;       // enemy damage doubled
@@ -112,6 +113,7 @@ function startRun(clsKey) {
   };
   state = {
     cls: clsKey, mode: 'playing', elapsed: 0, spawnTimer: 0, spawnCount: 0,
+    endless: false,
     level: 1, xp: 0, xpNeed: xpForLevel(1), pendingLevelUps: 0,
     damageScale: 1, attackSpeed: 1, upgrades: { damage: 0, speed: 0, skill: 0 },
     kills: 0, enemies: [], projectiles: [], slashes: [], explosions: [], particles: [],
@@ -582,15 +584,18 @@ function update(dt) {
 
   // Survival clock and spawning stay in real time.
   state.elapsed += dt;
-  if (state.elapsed >= SURVIVE_TIME) {
+  if (!state.endless && state.elapsed >= SURVIVE_TIME) {
     state.elapsed = SURVIVE_TIME;
     finishRun('victory');
     return;
   }
-  state.spawnTimer += dt;
+  // Endless mode doubles both the spawn cadence and the pack size.
+  const spawnRate = state.endless ? ENDLESS_SPAWN_MULT : 1;
+  const spawnPack = state.endless ? ENDLESS_SPAWN_MULT : 1;
+  state.spawnTimer += dt * spawnRate;
   if (state.spawnTimer >= SPAWN_INTERVAL) {
     state.spawnTimer -= SPAWN_INTERVAL;
-    spawnEnemy();
+    for (let i = 0; i < spawnPack; i++) spawnEnemy();
   }
 
   // Simulation cooldowns run at quarter speed.

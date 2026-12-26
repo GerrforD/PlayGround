@@ -40,6 +40,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .statusMeta{display:flex;gap:6px;align-items:center;margin-top:4px;font-size:8.5px;letter-spacing:.5px;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .chamberTag{position:absolute;top:22px;right:22px;text-align:right;display:flex;flex-direction:column;gap:2px;text-shadow:0 2px 10px #000}
+#hud.endless .chamberTag{top:74px}
+.finishBtn{position:absolute;top:18px;right:22px;pointer-events:auto;padding:9px 18px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#1a1014;background:linear-gradient(180deg,#f4d5a0,#d29a58);border:1px solid #f5d9a8;box-shadow:0 8px 22px rgba(207,148,82,.34),inset 0 1px rgba(255,255,255,.45);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+.finishBtn:hover,.finishBtn:focus-visible{transform:translateY(-2px);box-shadow:0 12px 28px rgba(207,148,82,.46);filter:brightness(1.05);outline:none}
+.finishBtn:active{transform:scale(.96)}
 .chamberKicker{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--gold)}
 .chamberTag strong#timerText{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:38px;letter-spacing:2px;color:var(--cream);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px #000,0 0 22px rgba(230,166,95,.25)}
 .survivalBar{width:190px;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0 4px auto;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
@@ -140,6 +144,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btnPrimary,.btnGhost{padding:13px 28px;border-radius:99px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:700;transition:transform .16s ease,box-shadow .16s ease,background .16s ease;pointer-events:auto}
 .btnPrimary{color:#1a1014;background:linear-gradient(180deg,#f4d5a0,#d29a58);border:1px solid #f5d9a8;box-shadow:0 10px 28px rgba(207,148,82,.3),inset 0 1px rgba(255,255,255,.45)}
 .btnPrimary:hover,.btnPrimary:focus-visible{transform:translateY(-2px);box-shadow:0 14px 32px rgba(207,148,82,.42);outline:none}
+.btnEndless{background:linear-gradient(180deg,#ffe2ad,#e0a45e);box-shadow:0 10px 30px rgba(230,166,95,.48),inset 0 1px rgba(255,255,255,.55)}
 .btnGhost{color:var(--cream);border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.035)}
 .btnGhost:hover,.btnGhost:focus-visible{border-color:var(--line);background:rgba(255,255,255,.07);outline:none}
 
@@ -188,6 +193,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #xpText{font-size:8px;min-width:62px}
   .statusMeta{font-size:8px;margin-top:3px}
   .chamberTag{top:calc(96px + env(safe-area-inset-top,0px));left:0;right:0;align-items:center;text-align:center;gap:1px}
+  #hud.endless .chamberTag{top:calc(96px + env(safe-area-inset-top,0px))}
+  .finishBtn{top:calc(8px + env(safe-area-inset-top,0px));right:8px;padding:7px 12px;font-size:9px;letter-spacing:1.5px}
+  #hud.endless .statusPanel{right:78px}
   .chamberKicker{font-size:7px;letter-spacing:2.2px}
   .chamberTag strong#timerText{font-size:25px;letter-spacing:1.5px}
   .survivalBar{width:130px;height:3px;margin:3px auto 3px}
