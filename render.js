@@ -479,7 +479,21 @@ function drawSlashes() {
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a);
     ctx.globalCompositeOperation = 'lighter';
-    if (s.kind === 'cast') {
+    if (s.kind === 'nova') {
+      const r = s.range * (0.45 + 0.55 * easeOut(1 - k));
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
+      g.addColorStop(0, rgba(s.color, 0));
+      g.addColorStop(0.72, rgba(s.color, k * 0.20));
+      g.addColorStop(1, rgba(s.color, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = rgba(s.color, k * 0.9);
+      ctx.lineWidth = 5 * k + 2;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = rgba('#fff0d0', k * 0.65);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, TAU); ctx.stroke();
+    } else if (s.kind === 'cast') {
       const r = s.range + (1 - k) * 26;
       ctx.strokeStyle = rgba(s.color, k * 0.65);
       ctx.lineWidth = 3 * k + 1;
