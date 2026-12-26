@@ -1,80 +1,101 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#08070d">
 <title>Infernal Trial</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09070d;font-family:Georgia,'Times New Roman',serif;color:#f7edcf;touch-action:none}canvas{display:block;width:100%;height:100%}
-#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:18px;left:22px;display:flex;gap:10px;align-items:center}.portrait{width:58px;height:58px;border:2px solid #a78250;border-radius:50%;background:radial-gradient(circle at 50 35%,#d7b38a 0 9%,#5a1d1b 10% 28%,#15101c 29% 48%,#09080d 49%);box-shadow:0 0 0 3px #1a1010,0 0 18px #dd4b26}.bars{display:flex;flex-direction:column;gap:5px}.hp,.mana{height:14px;border:2px solid #5b3b31;background:#1b1014;transform:skewX(-12deg);box-shadow:0 2px 6px #000}.hp{width:230px}.mana{width:160px;height:10px}.fill{height:100%;width:100%;background:linear-gradient(90deg,#9e1f26,#e76a3a);box-shadow:inset 0 1px rgba(255,255,255,.25)}.mana .fill{background:linear-gradient(90deg,#2a5264,#61a5a3)}
-#roomName{position:absolute;right:25px;top:20px;text-align:right;text-transform:uppercase;letter-spacing:3px;text-shadow:0 2px #000}.roomsub{display:block;font-size:11px;color:#bd9b66;margin-top:4px}.roomnum{font-size:28px;font-style:italic}.wepName{position:absolute;left:24px;bottom:20px;font-size:17px;text-shadow:0 2px #000}.controls{position:absolute;right:22px;bottom:18px;color:#bfae8e;font-size:12px;text-align:right;line-height:18px}
-.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(24,12,20,.4),rgba(5,4,8,.92));pointer-events:auto}.card{width:min(760px,92vw);text-align:center}.eyebrow{color:#ba8b56;text-transform:uppercase;letter-spacing:5px;font-size:12px}.title{font-size:56px;font-weight:normal;letter-spacing:3px;margin:10px 0 18px;text-shadow:0 4px 18px #000}.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.choice{height:190px;border:1px solid #80643f;background:linear-gradient(145deg,rgba(62,42,45,.96),rgba(18,13,22,.98));padding:18px 12px;cursor:pointer;position:relative;transition:.16s;box-shadow:0 12px 30px #000}.choice:hover{transform:translateY(-5px);border-color:#e09d58;box-shadow:0 12px 30px #000,0 0 25px rgba(202,78,45,.25)}.weaponIcon{height:78px;display:flex;align-items:center;justify-content:center;font-size:54px}.choice h3{margin:5px 0 7px;font-size:20px}.choice p{font-size:12px;color:#baa985;margin:0;line-height:17px}.choice small{position:absolute;bottom:8px;left:0;right:0;color:#d98b55;text-transform:uppercase;letter-spacing:2px}.hidden{display:none!important}
-#toast{position:absolute;left:50%;bottom:65px;transform:translateX(-50%);padding:8px 16px;border:1px solid #80643f;background:rgba(13,9,14,.92);font-size:13px;opacity:0;transition:.25s}.damage{position:absolute;color:#fff5d6;font:bold 16px Georgia;text-shadow:0 2px 3px #000;pointer-events:none}
-.touch{display:none;position:absolute;bottom:95px;pointer-events:auto}.stick{left:20px;width:110px;height:110px;border:1px solid rgba(255,255,255,.13);border-radius:50%;background:rgba(255,255,255,.04)}.knob{position:absolute;width:46px;height:46px;border-radius:50%;left:32px;top:32px;background:rgba(218,185,134,.18);border:1px solid rgba(218,185,134,.35)}.act{right:18px;width:70px;height:70px;border-radius:50%;border:1px solid rgba(224,157,88,.35);background:rgba(181,78,44,.13);text-align:center;line-height:70px;color:#d7c39d}
-@media(max-width:700px){.controls{display:none}.top{top:8px;left:8px}.portrait{width:48px;height:48px}.hp{width:150px}.mana{width:110px}#roomName{top:10px;right:10px}.roomnum{font-size:20px}.title{font-size:38px}.choices{gap:7px}.choice{height:175px;padding:10px 5px}.choice h3{font-size:16px}.choice p{font-size:10px}.weaponIcon{height:68px;font-size:42px}.touch{display:block}.wepName{bottom:8px}}
-</style></head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0812'/%3E%3Cpath d='M32 8l7 17 18 1-14 11 5 19-16-10-16 10 5-19L7 26l18-1z' fill='%23e6a65f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
 <body>
-<canvas id="game"></canvas>
-<div id="hud">
- <div class="top"><div class="portrait"></div><div class="bars"><div class="hp"><div id="hpFill" class="fill"></div></div><div class="mana"><div id="manaFill" class="fill"></div></div></div></div>
- <div id="roomName"><span class="roomnum">Chamber I</span><span class="roomsub">The Ashen Gate</span></div>
- <div class="wepName" id="wepName">Knight</div>
- <div class="controls">WASD / ARROWS &nbsp; Move<br>Mouse / J &nbsp; Attack<br>SPACE / K &nbsp; Dash<br>E &nbsp; Interact</div>
- <div id="toast"></div>
+<canvas id="game" aria-label="Infernal Trial arena"></canvas>
+
+<div id="hud" class="hidden">
+  <section class="statusPanel">
+    <div class="sigil" id="sigil"></div>
+    <div class="statusBody">
+      <div class="statusTop">
+        <span class="classLabel" id="className">Knight</span>
+        <span class="levelBadge">LV <b id="levelText">1</b></span>
+        <span class="roleLabel" id="roleLabel">Melee Vanguard</span>
+      </div>
+      <div class="hpBar"><div id="hpFill" class="hpFill"></div><span class="barText" id="hpText">185 / 185</span></div>
+      <div class="xpRow"><div class="xpBar"><div id="xpFill" class="xpFill"></div></div><span id="xpText">0 / 40 XP</span></div>
+      <div class="statusMeta"><span id="regenText">+2.0 HP/s</span><span>·</span><span id="statusSkill">Bloodthirst Lv 0</span></div>
+    </div>
+  </section>
+
+  <div class="chamberTag">
+    <span class="chamberKicker">Survive until dawn</span>
+    <strong id="timerText">05:00</strong>
+    <div class="survivalBar"><div id="survivalFill"></div></div>
+    <span id="enemyCount">0 enemies in the arena</span>
+  </div>
+
+  <section class="buildPanel">
+    <div class="buildHead"><span>Current build</span><span id="buildClass">Knight</span></div>
+    <div class="buildStats">
+      <span id="mightStat">Might +0%</span>
+      <span id="hasteStat">Haste +0%</span>
+      <span id="skillLvStat">Skill Lv 0</span>
+    </div>
+    <div class="skillLine" id="skillStat"></div>
+  </section>
+
+  <div class="controlsHint">
+    <p><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</p>
+    <p><kbd>Space</kbd> / <kbd>K</kbd> Dash</p>
+    <p class="autoHint">Auto-attack targets the nearest foe</p>
+  </div>
 </div>
-<div id="start" class="overlay"><div class="card"><div class="eyebrow">Choose Your Armament</div><h1 class="title">INFERNAL TRIAL</h1><div class="choices">
- <div class="choice" data-w="blade"><div class="weaponIcon">🗡</div><h3>Knight</h3><p>Melee combat.<br>Fortified physique.</p><small>Standard</small></div>
- <div class="choice" data-w="bow"><div class="weaponIcon">➶</div><h3>Archer</h3><p>Long-range combat.<br>True aim.</p><small>Long Range</small></div>
- <div class="choice" data-w="mage"><div class="weaponIcon">☽</div><h3>Mage</h3><p>Ranged magic.<br>Area attacks.</p><small>Fury</small></div>
-</div></div></div>
-<div id="victory" class="overlay hidden"><div class="card"><div class="eyebrow">The Chamber Falls Silent</div><h1 class="title">ROOM CLEARED</h1><div class="choice" id="again" style="width:240px;height:60px;line-height:45px;margin:auto"><h3>Enter Again</h3></div></div></div><div id="levelOverlay" class="overlay hidden"><div class="card"><div class="eyebrow">Power Awakened</div><h1 class="title">LEVEL <span id="levelNum">2</span></h1><div id="levelChoices" class="choices"></div></div></div>
-<div class="touch stick" id="stick"><div class="knob" id="knob"></div></div><div class="touch act" id="attackTouch">ATTACK</div>
-<script>
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W,H,scale=1;
-function resize(){W=canvas.width=innerWidth*devicePixelRatio;H=canvas.height=innerHeight*devicePixelRatio;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}addEventListener('resize',resize);resize();
-const keys={};let mouse={x:0,y:0,down:false};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' '){e.preventDefault();dash()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);
-let weapon='blade',gameState='choose',player,enemies=[],particles=[],projectiles=[],slashes=[],time=0,shake=0,spawnFlash=0;let damageScale=1,attackScale=1,level=1,xp=0,xpNeed=40,skillLevel=0;
-function reset(){level=1;xp=0;xpNeed=40;damageScale=1;attackScale=1;skillLevel=0;player={x:innerWidth/2,y:innerHeight/2+40,r:15,hp:185,maxHp:185,mana:100,dir:0,speed:210,dashCd:0,inv:0,atkCd:0};enemies=[];particles=[];projectiles=[];slashes=[];const n=innerWidth<700?7:9;for(let i=0;i<n;i++){let a=i/n*Math.PI*2,r=190+Math.random()*120*Math.min(1,innerWidth/900);enemies.push({x:innerWidth/2+Math.cos(a)*r,y:innerHeight/2+Math.sin(a)*r*.7,r:17,hp:55+(weapon==='bow'?0:10),maxHp:55+(weapon==='bow'?0:10),speed:58+Math.random()*35,hit:0,flash:0,angle:a,dead:false})}document.getElementById('victory').classList.add('hidden')}
-function choose(w){weapon=w;document.getElementById('start').classList.add('hidden');document.getElementById('wepName').textContent=w==='blade'?'Knight':w==='bow'?'Archer':'Mage';reset();gameState='play'}document.querySelectorAll('.choice[data-w]').forEach(c=>c.onclick=()=>choose(c.dataset.w));document.getElementById('again').onclick=()=>{document.getElementById('victory').classList.add('hidden');gameState='choose';document.getElementById('start').classList.remove('hidden')};
-function dash(){if(!player||player.dashCd>0||gameState!=='play')return;let dx=(keys.d?'1':0)-(keys.a?'1':0),dy=(keys.s?'1':0)-(keys.w?'1':0);if(!dx&&!dy){dx=Math.cos(player.dir);dy=Math.sin(player.dir)}let l=Math.hypot(dx,dy)||1;player.x+=dx/l*110;player.y+=dy/l*110;player.inv=.35;player.dashCd=1.2;shake=5;for(let i=0;i<12;i++)particles.push({x:player.x,y:player.y,vx:(Math.random()-.5)*150,vy:(Math.random()-.5)*150,life:.5,color:'#6ad2cf',size:3})}
-function attack(){if(!player||player.atkCd>0||gameState!=='play')return;let a=Math.atan2(mouse.y-player.y,mouse.x-player.x);player.dir=a;if(weapon==='blade'){player.atkCd=.36;slashes.push({x:player.x,y:player.y,a,life:.16,max:.16,len:82});for(let e of enemies){let d=Math.hypot(e.x-player.x,e.y-player.y),ang=Math.atan2(e.y-player.y,e.x-player.x),diff=Math.abs(Math.atan2(Math.sin(ang-a),Math.cos(ang-a)));if(d<92&&diff<1.05)hit(e,24)}}else if(weapon==='bow'){player.atkCd=.28;if(player.mana>=4){player.mana-=4;slashes.push({x:player.x,y:player.y,a,life:.12,max:.12,len:30});let side=Math.cos(a),vy=Math.sin(a);projectiles.push({x:player.x+side*24,y:player.y+vy*24,vx:side*540,vy,life:2,damage:20})}}else{player.atkCd=.22;slashes.push({x:player.x,y:player.y,a,life:.12,max:.12,len:58});for(let e of enemies){let d=Math.hypot(e.x-player.x,e.y-player.y),ang=Math.atan2(e.y-player.y,e.x-player.x),diff=Math.abs(Math.atan2(Math.sin(ang-a),Math.cos(ang-a)));if(d<68&&diff<1.15)hit(e,14)}}}
-function hit(e,dmg){e.hp-=dmg;e.hit=.12;e.flash=.12;shake=2;for(let i=0;i<7;i++)particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*130,vy:(Math.random()-.5)*130,life:.35,color:'#d96a43',size:2+Math.random()*3});floating(e.x,e.y-20,dmg)}function floating(x,y,t){let el=document.createElement('div');el.className='damage';el.style.left=x+'px';el.style.top=y+'px';el.textContent=t;document.getElementById('hud').appendChild(el);el.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-35px)'}],{duration:650}).finished.then(()=>el.remove())}
-function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(t.timer);t.timer=setTimeout(()=>t.style.opacity=0,1800)}
-function drawFloor(){ctx.fillStyle='#17131a';ctx.fillRect(0,0,innerWidth,innerHeight);ctx.save();ctx.translate(innerWidth/2,innerHeight/2);ctx.strokeStyle='#2d272d';ctx.lineWidth=1;for(let r=150;r<750;r+=75){ctx.beginPath();ctx.ellipse(0,0,r,r*.68,0,0,Math.PI*2);ctx.stroke()}ctx.beginPath();ctx.moveTo(-700,0);ctx.lineTo(700,0);ctx.moveTo(0,-500);ctx.lineTo(0,500);ctx.stroke();ctx.restore();const g=ctx.createRadialGradient(innerWidth/2,innerHeight/2,60,innerWidth/2,innerHeight/2,innerWidth*.55);g.addColorStop(0,'rgba(85,45,52,.12)');g.addColorStop(.7,'rgba(20,10,20,.2)');g.addColorStop(1,'rgba(4,3,7,.75)');ctx.fillStyle=g;ctx.fillRect(0,0,innerWidth,innerHeight);for(let i=0;i<35;i++){let x=(i*137.7%innerWidth),y=(i*i*29%innerHeight);ctx.strokeStyle='rgba(99,70,53,.18)';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+30,y+8);ctx.stroke()}}
-function drawEnemy(e){ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.ellipse(0,15,22,9,0,0,Math.PI*2);ctx.fill();ctx.rotate(e.angle*.1);ctx.fillStyle=e.flash?'#f1d2a7':'#712d32';ctx.beginPath();ctx.moveTo(-16,-17);ctx.lineTo(-7,-24);ctx.lineTo(7,-24);ctx.lineTo(17,-16);ctx.lineTo(12,15);ctx.lineTo(-13,15);ctx.closePath();ctx.fill();ctx.strokeStyle='#b47a55';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-10,-10);ctx.lineTo(-20,-4);ctx.moveTo(10,-10);ctx.lineTo(20,-4);ctx.stroke();ctx.fillStyle='#efb45d';ctx.fillRect(-7,-12,4,3);ctx.fillRect(4,-12,4,3);ctx.restore();ctx.fillStyle='#351719';ctx.fillRect(e.x-20,e.y-34,40,4);ctx.fillStyle='#d65a3d';ctx.fillRect(e.x-20,e.y-34,40*(e.hp/e.maxHp),4)}
-function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='rgba(0,0,0,.5)';ctx.beginPath();ctx.ellipse(0,18,22,9,0,0,Math.PI*2);ctx.fill();ctx.rotate(Math.sin(time*5)*.04);ctx.fillStyle='#24121b';ctx.beginPath();ctx.moveTo(-14,-10);ctx.lineTo(-18,17);ctx.lineTo(0,24);ctx.lineTo(18,17);ctx.lineTo(14,-10);ctx.closePath();ctx.fill();ctx.fillStyle=weapon==='bow'?'#8aa09a':weapon==='mage'?'#9a4b43':'#b7a184';ctx.beginPath();ctx.arc(0,-12,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#1a1117';ctx.beginPath();ctx.moveTo(-11,-15);ctx.quadraticCurveTo(0,-30,12,-14);ctx.lineTo(8,-22);ctx.lineTo(-9,-24);ctx.fill();ctx.fillStyle='#e09a61';ctx.fillRect(-5,-14,3,2);ctx.fillRect(3,-14,3,2);ctx.restore()}
 
-function gainXp(amount){xp+=amount;if(xp>=xpNeed){xp-=xpNeed;level++;xpNeed=Math.floor(xpNeed*1.35);levelUp();}}
-function levelUp(){gameState='pause';let cls=weapon==='blade'?'knight':weapon==='bow'?'archer':'mage';document.getElementById('levelNum').textContent=level;let skill=cls==='knight'?`Vampirism <small>+10% lifesteal / skill level</small>`:cls==='archer'?`Eagle Range <small>+10% attack range / skill level</small>`:`Arcane Splash <small>+ radius / skill level</small>`;let opts=[['Damage','+10% damage'],['Attack speed','+10% attack speed'],[skill,'Class skill']];let box=document.getElementById('levelChoices');box.innerHTML='';opts.forEach((o,i)=>{let c=document.createElement('div');c.className='choice';c.style.height='170px';c.innerHTML='<div class="weaponIcon">'+(i===0?'⚔':i===1?'✦':'◆')+'</div><h3>'+o[0]+'</h3><p>'+o[1]+'</p>';c.onclick=()=>pickUpgrade(i);box.appendChild(c)});document.getElementById('levelOverlay').classList.remove('hidden')}
-function pickUpgrade(i){if(i===0)damageScale*=1.1;if(i===1)attackScale*=1.1;if(i===2)skillLevel++;document.getElementById('levelOverlay').classList.add('hidden');gameState='play';applyLevelStats()}
-function applyLevelStats(){let cls=weapon==='blade'?'knight':weapon==='bow'?'archer':'mage';if(cls==='knight'){player.maxHp+=15;player.hp=Math.min(player.maxHp,player.hp+15)}else if(cls==='archer'){player.maxHp+=10;player.hp=Math.min(player.maxHp,player.hp+10)}else{player.maxHp+=5;player.hp=Math.min(player.maxHp,player.hp+5)}if(cls==='knight'){} }
-function nearestEnemy(){let best=null,bd=Infinity;for(let e of enemies)if(!e.dead){let d=Math.hypot(e.x-player.x,e.y-player.y);if(d<bd){bd=d;best=e}}return best}
-function updateAutoAttack(dt){
- if(gameState!='play'||!player)return;
- let e=nearestEnemy(); if(!e)return;
- let a=Math.atan2(e.y-player.y,e.x-player.x); player.dir=a;
- if(player.atkCd>0)return;
- player.atkCd=(weapon==='blade'?0.36:weapon==='bow'?0.28:0.50)/attackScale;
- if(weapon==='blade'){
-  slashes.push({x:player.x,y:player.y,a,life:.16,max:.16,len:82});
-  hit(e,24*damageScale);
-  if(skillLevel>0)player.hp=Math.min(player.maxHp,player.hp+24*damageScale*.1*skillLevel);
- }else if(weapon==='bow'){
-  slashes.push({x:player.x,y:player.y,a,life:.12,max:.12,len:30});
-  let sp=540, range=1+skillLevel*.1;
-  projectiles.push({x:player.x,y:player.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:2*range,damage:20*damageScale});
- }else{
-  slashes.push({x:player.x,y:player.y,a,life:.16,max:.16,len:58});
-  hit(e,18*damageScale);
-  let r=70+skillLevel*25;
-  for(let x of enemies)if(!x.dead&&x!==e&&Math.hypot(x.x-e.x,x.y-e.y)<r)hit(x,10*damageScale);
- }
-}
+<div id="floaters" aria-hidden="true"></div>
 
-function loop(dt){dt=Math.min(dt,.033);time+=dt;if(gameState==='play')update(dt);ctx.save();let sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;shake*=.85;ctx.translate(sx,sy);drawFloor();if(gameState==='play'||gameState==='won'){for(let e of enemies)if(!e.dead)drawEnemy(e);drawPlayer();for(let s of slashes){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.a);ctx.globalAlpha=s.life/s.max;ctx.strokeStyle=weapon==='mage'?'#ff9d66':weapon==='bow'?'#84d6d0':'#e8b88a';ctx.lineWidth=weapon==='mage'?7:4;ctx.beginPath();ctx.arc(0,0,s.len,-.75,.75);ctx.stroke();ctx.restore()}for(let p of projectiles){ctx.fillStyle='#8ed9c8';ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=12;ctx.shadowColor='#65c7c0';ctx.fill()}for(let p of particles){ctx.globalAlpha=Math.max(0,p.life/.5);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size)}ctx.globalAlpha=1}ctx.restore();document.getElementById('hpFill').style.width=(player?player.hp/player.maxHp*100:100)+'%';document.getElementById('manaFill').style.width=(player?player.mana:100)+'%';requestAnimationFrame(t=>loop(t-(loop.last||t)));loop.last=performance.now()}
-function update(dt){if(player.dashCd>0)player.dashCd-=dt;if(player.inv>0)player.inv-=dt;if(player.atkCd>0)player.atkCd-=dt;player.mana=Math.min(100,player.mana+11*dt);updateAutoAttack(dt);let cls=weapon==='blade'?'knight':weapon==='bow'?'archer':'mage';let regen=cls==='knight'?2:cls==='archer'?1:.5;player.hp=Math.min(player.maxHp,player.hp+regen*dt);let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),l=Math.hypot(dx,dy)||1;if(dx||dy){player.x+=dx/l*player.speed*dt;player.y+=dy/l*player.speed*dt;player.dir=Math.atan2(dy,dx)}let mx=mouse.x,mouseIs=mx||mouse.y;if(mouseIs){}player.x=Math.max(35,Math.min(innerWidth-35,player.x));player.y=Math.max(100,Math.min(innerHeight-45,player.y));if(keys.k)dash();for(let e of enemies){if(e.dead)continue;e.angle=Math.atan2(player.y-e.y,player.x-e.x);let d=Math.hypot(player.x-e.x,player.y-e.y);if(d>35){e.x+=(player.x-e.x)/d*e.speed*dt;e.y+=(player.y-e.y)/d*e.speed*dt}if(d<32&&player.inv<=0){player.hp-=12;player.inv=.8;shake=9;floating(player.x,player.y-30,'-12')}if(e.hp<=0){e.dead=true;gainXp(18);for(let i=0;i<18;i++)particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*180,vy:(Math.random()-.5)*180,life:.6,color:'#9e4540',size:3+Math.random()*4})}e.hit-=dt;e.flash-=dt}for(let s of slashes)s.life-=dt;slashes=slashes.filter(s=>s.life>0);for(let p of projectiles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;for(let e of enemies){if(!e.dead&&Math.hypot(e.x-p.x,e.y-p.y)<e.r+6){hit(e,p.damage);p.life=0;break}}}projectiles=projectiles.filter(p=>p.life>0&&p.x>-30&&p.x<innerWidth+30&&p.y>-30&&p.y<innerHeight+30);for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt}particles=particles.filter(p=>p.life>0);if(player.hp<=0){player.hp=185;reset();toast('The chamber remembers')}if(enemies.length&&enemies.every(e=>e.dead)){gameState='won';setTimeout(()=>{if(gameState==='won')document.getElementById('victory').classList.remove('hidden')},500)}}
-// touch controls
-const stick=document.getElementById('stick'),knob=document.getElementById('knob');let tv=null;stick.addEventListener('touchstart',e=>{tv=e.changedTouches[0].identifier},{passive:true});stick.addEventListener('touchmove',e=>{for(let t of e.changedTouches)if(t.identifier===tv){let r=stick.getBoundingClientRect();let dx=t.clientX-(r.left+55),dy=t.clientY-(r.top+55),l=Math.hypot(dx,dy)||1;if(l>38){dx*=38/l;dy*=38/l}knob.style.transform=`translate(${dx}px,${dy}px)`;keys.d=dx>10;keys.a=dx<-10;keys.s=dy>10;keys.w=dy<-10}},{passive:false});stick.addEventListener('touchend',()=>{tv=null;knob.style.transform='';keys.d=keys.a=keys.s=keys.w=false},{passive:true});document.getElementById('attackTouch').addEventListener('touchstart',e=>{e.preventDefault();if(player){mouse.x=player.x+Math.cos(player.dir||0)*150;mouse.y=player.y+Math.sin(player.dir||0)*150}attack()},{passive:false});
-loop(0);
-</script>
+<div id="touch">
+  <div id="stick" class="stick" aria-label="Movement stick">
+    <div id="knob" class="knob"></div>
+    <span class="stickLabel">MOVE</span>
+  </div>
+  <button id="dashBtn" class="dashBtn" type="button" aria-label="Dash"><span>DASH</span></button>
+</div>
+
+<div id="startOverlay" class="overlay">
+  <div class="modal startModal">
+    <p class="kicker">A trial of ash &amp; iron</p>
+    <h1 class="gameTitle">INFERNAL <span>TRIAL</span></h1>
+    <p class="lede">Five minutes. Endless dead. Choose your class — your hero targets the nearest foe automatically, so every step and dash is yours to master.</p>
+    <div class="classChoices" id="classChoices"></div>
+    <p class="footnote"><kbd>WASD</kbd> / <kbd>Arrows</kbd> move &nbsp;·&nbsp; <kbd>Space</kbd> / <kbd>K</kbd> dash &nbsp;·&nbsp; attacks fire automatically at the nearest foe</p>
+  </div>
+</div>
+
+<div id="levelOverlay" class="overlay hidden">
+  <div class="modal levelModal">
+    <p class="kicker">Power stirs within</p>
+    <h2 class="overlayTitle">LEVEL <span id="levelBig">2</span></h2>
+    <p class="lede" id="levelSub">Choose one blessing for the road ahead.</p>
+    <div class="upgradeChoices" id="upgradeChoices"></div>
+    <p class="footnote">Press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> to choose</p>
+  </div>
+</div>
+
+<div id="resultOverlay" class="overlay hidden">
+  <div class="modal resultModal">
+    <p class="kicker" id="resultKicker"></p>
+    <h2 class="overlayTitle" id="resultTitle"></h2>
+    <p class="lede" id="resultSub"></p>
+    <div class="resultStats" id="resultStats"></div>
+    <div class="resultActions">
+      <button id="resultPrimary" class="btnPrimary" type="button">Descend</button>
+      <button id="resultSecondary" class="btnGhost" type="button">Choose Another Class</button>
+    </div>
+  </div>
+</div>
+
+<script src="render.js"></script>
+<script src="sprites.js"></script>
+<script src="game.js"></script>
+<script src="main.js"></script>
 </body>
 </html>
