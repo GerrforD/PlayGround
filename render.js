@@ -2,10 +2,12 @@
 let W = innerWidth, H = innerHeight, DPR = 1;
 let canvas, ctx;
 let arena = { cx: 0, cy: 0, rx: 300, ry: 200, portrait: false };
+const ARENA_SCALE = 3;          // arena is three times wider than the viewport-fitted base
 let cracks = [];
 let time = 0;
-let arenaLayer = null, vignetteLayer = null;
+let arenaLayer = null, bgLayer = null, vignetteLayer = null;
 let lastPaintKey = '';
+const cam = { x: 0, y: 0 };
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -33,19 +35,21 @@ function rgba(hex, a) {
 
 function computeArena() {
   const portrait = W < 620;
+  // World space is centred on (0, 0); the camera follows the hero across it.
   arena = {
     portrait,
-    cx: W / 2,
-    cy: H * (portrait ? 0.495 : 0.525),
-    rx: Math.max(130, Math.min(W * (portrait ? 0.445 : 0.455), 700)),
-    ry: Math.max(140, Math.min(H * (portrait ? 0.355 : 0.43), 405))
+    cx: 0,
+    cy: 0,
+    rx: Math.max(130, Math.min(W * (portrait ? 0.445 : 0.455), 700)) * ARENA_SCALE,
+    ry: Math.max(140, Math.min(H * (portrait ? 0.355 : 0.43), 405)) * ARENA_SCALE
   };
 }
 
 function buildDecor() {
   const rng = seeded(9137 + Math.round(arena.rx));
   cracks = [];
-  for (let i = 0; i < 26; i++) {
+  const count = 26 * ARENA_SCALE * 2;
+  for (let i = 0; i < count; i++) {
     const a = rng() * TAU, rad = 0.12 + Math.sqrt(rng()) * 0.8;
     let x = arena.cx + Math.cos(a) * arena.rx * rad;
     let y = arena.cy + Math.sin(a) * arena.ry * rad;
@@ -63,13 +67,45 @@ function buildDecor() {
   }
 }
 
-function makeLayer(w, h) {
+function makeLayer(w, h, scale) {
+  scale = scale || DPR;
   const cv = document.createElement('canvas');
-  cv.width = Math.max(1, Math.round(w * DPR));
-  cv.height = Math.max(1, Math.round(h * DPR));
+  cv.width = Math.max(1, Math.round(w * scale));
+  cv.height = Math.max(1, Math.round(h * scale));
   const c = cv.getContext('2d');
-  c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  return { cv, c };
+  c.setTransform(scale, 0, 0, scale, 0, 0);
+  return { cv, c, scale };
+}
+
+function clampCamera() {
+  const limX = Math.max(0, arena.rx - W * 0.42);
+  const limY = Math.max(0, arena.ry - H * 0.42);
+  const tx = state && state.player ? state.player.x : arena.cx;
+  const ty = state && state.player ? state.player.y : arena.cy;
+  cam.x = clamp(cam.x, arena.cx - limX, arena.cx + limX);
+  cam.y = clamp(cam.y, arena.cy - limY, arena.cy + limY);
+  if (!isFinite(cam.x)) cam.x = tx;
+  if (!isFinite(cam.y)) cam.y = ty;
+}
+
+function resetCamera() {
+  if (state && state.player) {
+    cam.x = state.player.x;
+    cam.y = state.player.y;
+  } else {
+    cam.x = arena.cx;
+    cam.y = arena.cy;
+  }
+  clampCamera();
+}
+
+function updateCamera(dt) {
+  if (!state || !state.player) return;
+  const p = state.player;
+  const k = 1 - Math.exp(-dt * 7);
+  cam.x += (p.x - cam.x) * k;
+  cam.y += (p.y - cam.y) * k;
+  clampCamera();
 }
 
 function resizeCanvas() {
@@ -87,6 +123,7 @@ function resizeCanvas() {
   buildLayers();
   lastPaintKey = '';
   if (typeof onArenaResize === 'function') onArenaResize();
+  resetCamera();
 }
 addEventListener('resize', resizeCanvas);
 
@@ -114,7 +151,6 @@ function rrect(c, x, y, w, h, r) {
 
 // ---------- Braziers ----------
 function brazierBase(c, x, y) {
-  if (x < -70 || x > W + 70) return;
   c.save();
   c.fillStyle = 'rgba(0,0,0,.45)';
   c.beginPath(); c.ellipse(x, y + 19, 24, 9, 0, 0, TAU); c.fill();
@@ -128,7 +164,8 @@ function brazierBase(c, x, y) {
 }
 
 function drawBrazierLive(x, y, color, phase) {
-  if (x < -90 || x > W + 90) return;
+  const sx = x - cam.x + W / 2, sy = y - cam.y + H / 2;
+  if (sx < -130 || sx > W + 130 || sy < -130 || sy > H + 190) return;
   const t = time * 2.2 + phase;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -172,10 +209,8 @@ function brazierPos(i) {
   return { x: arena.cx + b[0] * arena.rx, y: arena.cy + b[1] * arena.ry, color: b[2], phase: b[3] };
 }
 
-// ---------- Arena base (painted once per resize) ----------
-function paintArenaBase(c) {
-  const cx = arena.cx, cy = arena.cy, rx = arena.rx, ry = arena.ry;
-
+// ---------- Screen-space backdrop (painted once per resize) ----------
+function paintBackdrop(c) {
   const bg = c.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, '#0d0a14');
   bg.addColorStop(0.55, '#090711');
@@ -183,29 +218,34 @@ function paintArenaBase(c) {
   c.fillStyle = bg;
   c.fillRect(0, 0, W, H);
 
-  const amb = c.createRadialGradient(cx, cy, rx * 0.1, cx, cy, Math.max(W, H) * 0.78);
-  amb.addColorStop(0, 'rgba(74,38,55,.30)');
-  amb.addColorStop(0.5, 'rgba(23,14,30,.14)');
+  const amb = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.08, W / 2, H / 2, Math.max(W, H) * 0.72);
+  amb.addColorStop(0, 'rgba(74,38,55,.26)');
+  amb.addColorStop(0.5, 'rgba(23,14,30,.12)');
   amb.addColorStop(1, 'rgba(0,0,0,0)');
   c.fillStyle = amb;
   c.fillRect(0, 0, W, H);
+}
+
+// ---------- Arena base (painted once per resize, in world coordinates) ----------
+function paintArenaBase(c) {
+  const cx = arena.cx, cy = arena.cy, rx = arena.rx, ry = arena.ry;
 
   // Distant pillars flanking the arena
   c.save();
+  const pTop = cy - ry * 1.34, pBot = cy + ry * 1.34, pH = pBot - pTop;
   for (const side of [-1, 1]) {
     const x = cx + side * rx * 1.12;
-    if (x < -60 || x > W + 60) continue;
     const pg = c.createLinearGradient(x - 26, 0, x + 26, 0);
     pg.addColorStop(0, 'rgba(6,4,10,.92)');
     pg.addColorStop(0.5, 'rgba(35,24,36,.82)');
     pg.addColorStop(1, 'rgba(6,4,10,.92)');
     c.fillStyle = pg;
-    c.fillRect(x - 23, 0, 46, H);
+    c.fillRect(x - 23, pTop, 46, pH);
     c.fillStyle = 'rgba(213,161,101,.09)';
-    for (let y = 30; y < H; y += 128) c.fillRect(x - 23, y, 46, 3);
+    for (let y = pTop + 30; y < pBot - 8; y += 128) c.fillRect(x - 23, y, 46, 3);
     c.fillStyle = 'rgba(0,0,0,.4)';
-    c.fillRect(x - 23, 0, 4, H);
-    c.fillRect(x + 19, 0, 4, H);
+    c.fillRect(x - 23, pTop, 4, pH);
+    c.fillRect(x + 19, pTop, 4, pH);
   }
   c.restore();
 
@@ -318,9 +358,24 @@ function drawAmbientEmbers() {
   ctx.restore();
 }
 
+// Drawn in world coordinates (the camera transform is already applied).
 function drawArena() {
   if (arenaLayer) {
-    ctx.drawImage(arenaLayer, 0, 0, W, H);
+    const L = arenaLayer;
+    // Blit only the visible sub-rectangle of the (very large) arena layer.
+    const pad = 30;
+    const vx0 = cam.x - W / 2 - pad, vy0 = cam.y - H / 2 - pad;
+    const vx1 = cam.x + W / 2 + pad, vy1 = cam.y + H / 2 + pad;
+    const ix0 = Math.max(L.x, vx0), iy0 = Math.max(L.y, vy0);
+    const ix1 = Math.min(L.x + L.w, vx1), iy1 = Math.min(L.y + L.h, vy1);
+    if (ix1 > ix0 && iy1 > iy0) {
+      const kx = L.cv.width / L.w, ky = L.cv.height / L.h;
+      ctx.drawImage(
+        L.cv,
+        (ix0 - L.x) * kx, (iy0 - L.y) * ky, (ix1 - ix0) * kx, (iy1 - iy0) * ky,
+        ix0, iy0, ix1 - ix0, iy1 - iy0
+      );
+    }
   } else {
     paintArenaBase(ctx);
   }
@@ -328,7 +383,6 @@ function drawArena() {
     const b = brazierPos(i);
     drawBrazierLive(b.x, b.y, b.color, b.phase);
   }
-  drawAmbientEmbers();
 }
 
 function paintVignette(c) {
@@ -341,10 +395,25 @@ function paintVignette(c) {
 }
 
 function buildLayers() {
-  const bg = makeLayer(W, H);
-  paintArenaBase(bg.c);
-  arenaLayer = bg.cv;
-  const vg = makeLayer(W, H);
+  const cx = arena.cx, cy = arena.cy, rx = arena.rx, ry = arena.ry;
+  // World-space bounds of the cached arena layer (covers the slab, its shadow and pillars).
+  const halfW = Math.max(rx + 80, rx * 1.12 + 64);
+  const halfH = Math.max(ry + 100, ry * 1.34 + 24);
+  const lw = halfW * 2, lh = halfH * 2;
+  const bx = cx - halfW, by = cy - halfH;
+  // Keep the cached layer within a sane pixel budget on large / high-DPI screens.
+  const budget = 20e6;
+  const scale = Math.max(0.5, Math.min(DPR, Math.sqrt(budget / (lw * lh))));
+  const layer = makeLayer(lw, lh, scale);
+  layer.c.setTransform(scale, 0, 0, scale, -bx * scale, -by * scale);
+  paintArenaBase(layer.c);
+  arenaLayer = { cv: layer.cv, x: bx, y: by, w: lw, h: lh };
+
+  const bg = makeLayer(W, H, DPR);
+  paintBackdrop(bg.c);
+  bgLayer = bg.cv;
+
+  const vg = makeLayer(W, H, DPR);
   paintVignette(vg.c);
   vignetteLayer = vg.cv;
 }
@@ -526,11 +595,17 @@ function render() {
   if (!ctx) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (bgLayer) ctx.drawImage(bgLayer, 0, 0, W, H);
+  else paintBackdrop(ctx);
+
   ctx.save();
   const sh = state ? state.shake : 0;
   if (sh > 0.15) {
     ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
   }
+  // Camera: the hero stays near the middle of the viewport on the large arena.
+  ctx.translate(W / 2 - cam.x, H / 2 - cam.y);
+
   drawArena();
 
   if (state) {
@@ -544,5 +619,7 @@ function render() {
     drawParticles();
   }
   ctx.restore();
+
+  drawAmbientEmbers();
   drawVignette();
 }

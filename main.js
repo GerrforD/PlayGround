@@ -109,6 +109,7 @@ function onRunStarted() {
   el.resultOverlay.classList.add('hidden');
   el.hud.classList.remove('hidden');
   el.floaters.innerHTML = '';
+  resetCamera();
   applyTheme();
   updateHud();
   sfx('start');
@@ -140,8 +141,9 @@ function spawnFloater(x, y, text, color, kind) {
   const d = document.createElement('div');
   d.className = 'floater ' + (kind || '');
   d.textContent = text;
-  d.style.left = clamp(x, 34, W - 34) + 'px';
-  d.style.top = clamp(y, 30, H - 30) + 'px';
+  const sx = x - cam.x + W / 2, sy = y - cam.y + H / 2;
+  d.style.left = clamp(sx, 34, W - 34) + 'px';
+  d.style.top = clamp(sy, 30, H - 30) + 'px';
   d.style.setProperty('--fc', color || '#fff');
   d.style.setProperty('--dx', Math.round(Math.random() * 26 - 13));
   if (el.floaters.childElementCount > 55) el.floaters.firstElementChild.remove();
@@ -374,6 +376,7 @@ function frame(now) {
     const entering = lastPaintKey !== key;
     if (key === 'playing') {
       update(dt);
+      updateCamera(dt);
       updateHud();
       render();
       lastPaintKey = key;
