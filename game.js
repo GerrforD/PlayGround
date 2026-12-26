@@ -14,6 +14,7 @@ const KNIGHT_LIFESTEAL_PER_LEVEL = 0.05;        // Bloodthirst: +5% heal per ski
 const KNIGHT_BLADE_FURY_CHANCE_PER_LEVEL = 0.03; // +3% chance per level to unleash Blade Fury when struck
 const KNIGHT_SKILL_MAX_LEVEL = 35;               // Bloodthirst caps at Lv 35, then becomes Battle Trance
 const BATTLE_TRANCE_BONUS_PER_LEVEL = 0.05;      // Battle Trance: +5% damage and attack speed per level
+const BATTLE_TRANCE_RANGE_PER_LEVEL = 0.01;     // Battle Trance: +1% attack range per level
 const BLADE_FURY_SPIN_PERIOD = 0.3;              // one full sword orbit around the Knight, in sim seconds
 const BLADE_FURY_LIFESTEAL = 0.30;               // Blade Fury heals for 30% of damage dealt
 
@@ -32,7 +33,7 @@ const CLASSES = {
     hp: 185, hpPerLevel: 15, regenPerLevel: 2 / 3,
     speed: 250, dashSpeed: 900,
     attack: 'melee', damage: 26, interval: 0.40, range: 88,
-    skill: { name: 'Bloodthirst', short: 'Attacks heal for 5% of damage dealt per skill level. When hit, 3% per level chance to unleash Blade Fury, striking every foe within attack range and healing 30% of damage dealt. Max Lv 35 — Bloodthirst stays active; further upgrades go to Battle Trance: +5% damage and attack speed per level.' }
+    skill: { name: 'Bloodthirst', short: 'Attacks heal for 5% of damage dealt per skill level. When hit, 3% per level chance to unleash Blade Fury, striking every foe within attack range and healing 30% of damage dealt. Max Lv 35 — Bloodthirst stays active; further upgrades go to Battle Trance: +5% damage, +5% attack speed and +1% attack range per level.' }
   },
   archer: {
     name: 'Archer', role: 'Ranged Hunter', icon: ICONS.archer,
@@ -80,6 +81,9 @@ function attackRange() {
   const c = CLASSES[state.cls];
   let range = c.range;
   if (c.attack === 'bow') range *= 1 + 0.10 * state.upgrades.skill;
+  else if (state.cls === 'knight' && isKnightAscended()) {
+    range *= 1 + BATTLE_TRANCE_RANGE_PER_LEVEL * state.upgrades.trance;
+  }
   return range;
 }
 
@@ -109,7 +113,7 @@ function activeSkill() {
     return {
       name: 'Battle Trance',
       level: state.upgrades.trance,
-      desc: 'Battle Trance: each level grants +5% damage and +5% attack speed. Bloodthirst stays active at max level.'
+      desc: 'Battle Trance: each level grants +5% damage, +5% attack speed and +1% attack range. Bloodthirst stays active at max level.'
     };
   }
   return { name: c.skill.name, level: state.upgrades.skill, desc: c.skill.short };
@@ -130,9 +134,9 @@ function skillInfo() {
       const tr = state.upgrades.trance;
       const heal = KNIGHT_SKILL_MAX_LEVEL * 5, chance = KNIGHT_SKILL_MAX_LEVEL * 3;
       return {
-        short: 'Bloodthirst Lv ' + KNIGHT_SKILL_MAX_LEVEL + ' active (+' + heal + '% attack lifesteal · ' + chance + '% Blade Fury) · Battle Trance: +' + (tr * 5) + '% damage and attack speed',
-        cur: 'Battle Trance: damage & attack speed +' + (tr * 5) + '%',
-        next: 'Battle Trance: damage & attack speed +' + ((tr + 1) * 5) + '%'
+        short: 'Bloodthirst Lv ' + KNIGHT_SKILL_MAX_LEVEL + ' active (+' + heal + '% attack lifesteal · ' + chance + '% Blade Fury) · Battle Trance: +' + (tr * 5) + '% damage, +' + (tr * 5) + '% attack speed, +' + tr + '% range',
+        cur: 'Battle Trance: damage & attack speed +' + (tr * 5) + '%, range +' + tr + '%',
+        next: 'Battle Trance: damage & attack speed +' + ((tr + 1) * 5) + '%, range +' + (tr + 1) + '%'
       };
     }
     const heal = sk * 5, chance = sk * 3;
@@ -140,7 +144,7 @@ function skillInfo() {
       return {
         short: 'Heal ' + heal + '% of damage dealt · Blade Fury ' + chance + '% on hit, 30% lifesteal',
         cur: 'Heal ' + heal + '% · Blade Fury ' + chance + '% on hit taken',
-        next: 'Bloodthirst Lv 35 (stays active) · unlocks Battle Trance Lv 1: +5% damage & attack speed'
+        next: 'Bloodthirst Lv 35 (stays active) · unlocks Battle Trance Lv 1: +5% damage, +5% attack speed, +1% range'
       };
     }
     return {
@@ -368,7 +372,7 @@ function killEnemy(e) {
 function bladeFury() {
   const p = state.player;
   const cls = CLASSES.knight;
-  const reach = cls.range;
+  const reach = attackRange();
   const dmg = cls.damage * state.damageScale;
   state.slashes.push({
     x: p.x, y: p.y, a: Math.random() * TAU,
@@ -440,10 +444,11 @@ function tryAutoAttack(target) {
   const d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
 
   if (cls.attack === 'melee') {
-    if (d > cls.range + target.r) return;
+    const range = attackRange();
+    if (d > range + target.r) return;
     p.atkCd = cls.interval / state.attackSpeed;
     p.swingT = 0.18;
-    state.slashes.push({ x: p.x, y: p.y, a: ang, life: 0.18, maxLife: 0.18, kind: 'knight', range: cls.range, color: cls.color });
+    state.slashes.push({ x: p.x, y: p.y, a: ang, life: 0.18, maxLife: 0.18, kind: 'knight', range, color: cls.color });
     dealDamage(target, cls.damage * state.damageScale, 'attack');
     sfx('slash');
   } else if (cls.attack === 'bow') {

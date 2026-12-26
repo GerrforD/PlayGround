@@ -446,7 +446,7 @@ function drawReticle() {
   const cls = CLASSES[state.cls];
   const d = Math.hypot(target.x - p.x, target.y - p.y);
   const range = attackRange();
-  const inRange = cls.attack === 'melee' ? d <= cls.range + target.r : d <= range;
+  const inRange = cls.attack === 'melee' ? d <= range + target.r : d <= range;
   const rr = target.r + (target.type === 'warden' ? 22 : target.type === 'brute' ? 16 : 10);
   ctx.save();
   ctx.translate(target.x, target.y - (target.type === 'warden' ? 8 : target.type === 'brute' ? 5 : 0));
