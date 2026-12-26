@@ -124,6 +124,10 @@ function updateHud() {
   if (!state) return;
   const c = CLASSES[state.cls], p = state.player;
   const active = activeSkill();
+  const ascended = isKnightAscended();
+  const skillLabel = ascended
+    ? 'Bloodthirst Lv ' + KNIGHT_SKILL_MAX_LEVEL + ' · Trance Lv ' + state.upgrades.trance
+    : active.name + ' Lv ' + active.level;
   const endless = !!state.endless;
   el.hpFill.style.width = clamp(p.hp / p.maxHp * 100, 0, 100) + '%';
   el.hpText.textContent = Math.ceil(p.hp) + ' / ' + p.maxHp;
@@ -131,8 +135,8 @@ function updateHud() {
   el.xpText.textContent = Math.floor(state.xp) + ' / ' + state.xpNeed + ' XP';
   el.levelText.textContent = state.level;
   el.regenText.textContent = '+' + fmtNum(c.regenPerLevel * state.level) + ' HP/s';
-  el.statusSkill.textContent = active.name + ' Lv ' + active.level;
-  const autoAvailable = state.cls === 'knight' && isKnightAscended();
+  el.statusSkill.textContent = skillLabel;
+  const autoAvailable = state.cls === 'knight' && ascended;
   if (!autoAvailable) state.autoLevel = false;
   el.autoLevelWrap.classList.toggle('hidden', !autoAvailable);
   el.autoLevel.checked = !!state.autoLevel;
@@ -146,7 +150,7 @@ function updateHud() {
   el.buildClass.textContent = c.name + ' · ' + c.role;
   el.mightStat.textContent = 'Damage +' + Math.round((state.damageScale - 1) * 100) + '%';
   el.hasteStat.textContent = 'Atk speed +' + Math.round((state.attackSpeed - 1) * 100) + '%';
-  el.skillLvStat.textContent = active.name + ' Lv ' + active.level;
+  el.skillLvStat.textContent = skillLabel;
   el.skillStat.innerHTML = '<b>' + active.name + '</b> — ' + skillInfo().short;
   el.dashBtn.classList.toggle('cooling', p.dashCd > 0);
 }
@@ -279,12 +283,14 @@ function finishRun(kind) {
     el.resultTitle.innerHTML = 'YOU HAVE <span>FALLEN</span>';
     el.resultSub.textContent = c.name + ' survived ' + fmtTime(state.elapsed) + ' of the five minutes. Rise again and hold the line.';
   }
+  const skillStats = state.cls === 'knight' && isKnightAscended()
+    ? [['Bloodthirst', 'Lv ' + KNIGHT_SKILL_MAX_LEVEL], ['Battle Trance', 'Lv ' + state.upgrades.trance]]
+    : [['Skill level', 'Lv ' + state.upgrades.skill]];
   const stats = [
     ['Foes felled', state.kills],
     ['Final level', state.level],
-    [inEndless && !victory ? 'Total time' : 'Time survived', fmtTime(victory ? SURVIVE_TIME : state.elapsed)],
-    ['Skill level', 'Lv ' + state.upgrades.skill]
-  ];
+    [inEndless && !victory ? 'Total time' : 'Time survived', fmtTime(victory ? SURVIVE_TIME : state.elapsed)]
+  ].concat(skillStats);
   el.resultStats.innerHTML = stats.map(s => '<div class="resultStat"><span>' + s[0] + '</span><b>' + s[1] + '</b></div>').join('');
   el.resultEndless.classList.toggle('hidden', !victory);
   el.resultPrimary.textContent = victory ? 'Play Again' : 'Rise Again';
