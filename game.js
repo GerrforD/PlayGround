@@ -183,7 +183,7 @@ function startRun(clsKey) {
     cls: clsKey, mode: 'playing', elapsed: 0, spawnTimer: 0, spawnCount: 0,
     endless: false,
     level: 1, xp: 0, xpNeed: xpForLevel(1), pendingLevelUps: 0,
-    autoLevel: false,
+    autoUpgrade: null,
     damageScale: 1, attackSpeed: 1, upgrades: { damage: 0, speed: 0, skill: 0, trance: 0 },
     kills: 0, enemies: [], projectiles: [], slashes: [], explosions: [], particles: [],
     afterimages: [], nextId: 1, targetId: null, shake: 0, player: p
@@ -287,21 +287,56 @@ function updateEffects(sdt) {
 }
 
 // ---------- Damage, XP, kills ----------
+// Apply one level of a chosen upgrade. Returns { maxed: true } when that pick
+// reaches the upgrade's level cap (Knight's Bloodthirst at Lv 35).
+function applyUpgrade(type) {
+  if (!state) return { maxed: false };
+  if (type === 'damage') {
+    state.upgrades.damage++;
+    state.damageScale *= 1.1;
+  } else if (type === 'speed') {
+    state.upgrades.speed++;
+    state.attackSpeed *= 1.1;
+  } else if (type === 'skill') {
+    if (state.cls === 'knight') {
+      if (state.upgrades.skill < KNIGHT_SKILL_MAX_LEVEL) {
+        state.upgrades.skill++;
+        if (state.upgrades.skill === KNIGHT_SKILL_MAX_LEVEL) {
+          grantBattleTranceLevels(1);
+          return { maxed: true };
+        }
+      } else {
+        grantBattleTranceLevels(1);
+      }
+    } else {
+      state.upgrades.skill++;
+    }
+  }
+  return { maxed: false };
+}
+
 function gainXp(amount) {
   if (!state) return;
   state.xp += amount;
   const c = CLASSES[state.cls];
   const p = state.player;
   let gained = false;
-  // Auto-level: once Battle Trance is unlocked, every new level's skill point
-  // is credited straight into it without pausing for the upgrade overlay.
-  const autoSkill = state.autoLevel && state.cls === 'knight' && isKnightAscended();
-  let autoLevels = 0;
+  // One marked upgrade (chosen by the card checkbox in the level-up menu)
+  // receives every new level automatically without pausing the fight.
+  let autoApplied = 0, autoType = null;
   while (state.xp >= state.xpNeed) {
     state.xp -= state.xpNeed;
     state.level++;
-    if (autoSkill) autoLevels++;
-    else state.pendingLevelUps++;
+    if (state.autoUpgrade) {
+      const type = state.autoUpgrade;
+      const res = applyUpgrade(type);
+      autoType = type;
+      autoApplied++;
+      // Marked upgrade reached its max level: clear the auto mark.
+      if (res.maxed) state.autoUpgrade = null;
+    } else {
+      state.pendingLevelUps++;
+    }
     state.xpNeed = xpForLevel(state.level);
     p.maxHp += c.hpPerLevel;
     p.hp = Math.min(p.maxHp, p.hp + c.hpPerLevel);
@@ -310,9 +345,15 @@ function gainXp(amount) {
   if (gained) {
     burst(p.x, p.y - 8, 26, c.color, 180, 3.2, 0.8, { up: true, glow: true });
     state.explosions.push({ x: p.x, y: p.y - 4, maxR: 92, life: 0.45, maxLife: 0.45, color: c.color });
-    if (autoLevels > 0) {
-      grantBattleTranceLevels(autoLevels);
-      spawnFloater(p.x, p.y - 48, 'BATTLE TRANCE Lv ' + state.upgrades.trance, '#ffd88f', 'blade');
+    if (autoApplied > 0) {
+      let label;
+      if (autoType === 'damage') label = 'MIGHT Lv ' + state.upgrades.damage;
+      else if (autoType === 'speed') label = 'ALACRITY Lv ' + state.upgrades.speed;
+      else {
+        const sk = activeSkill();
+        label = sk.name.toUpperCase() + ' Lv ' + sk.level;
+      }
+      spawnFloater(p.x, p.y - 48, label, '#ffd88f', 'blade');
       sfx('pick');
     }
     if (state.pendingLevelUps > 0) {

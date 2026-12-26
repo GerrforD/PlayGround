@@ -129,7 +129,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 
 /* Level up */
 .upgradeChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;text-align:left}
-.upgradeCard{position:relative;display:flex;flex-direction:column;gap:10px;padding:20px 18px 16px;min-height:232px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(160deg,rgba(36,26,42,.97),rgba(14,11,20,.98));box-shadow:0 16px 36px rgba(0,0,0,.4);overflow:hidden;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;text-align:left}
+.upgradeCard{position:relative;display:flex;flex-direction:column;gap:10px;padding:20px 18px 16px;min-height:232px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(160deg,rgba(36,26,42,.97),rgba(14,11,20,.98));box-shadow:0 16px 36px rgba(0,0,0,.4);overflow:hidden;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;text-align:left;cursor:pointer;font:inherit;color:inherit}
 .upgradeCard:hover,.upgradeCard:focus-visible{transform:translateY(-5px);border-color:var(--gold-bright);box-shadow:0 20px 36px rgba(0,0,0,.5),0 0 24px rgba(223,164,97,.2);outline:none}
 .upgradeCard.skillCard{border-color:var(--accent);background:linear-gradient(160deg,rgba(38,27,46,.98),rgba(16,12,23,.98))}
 .upgradeIcon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);color:var(--gold-bright)}
@@ -141,6 +141,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .upgradeDiff{margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.07);font-size:11px;color:var(--cream);line-height:1.55}
 .upgradeDiff b{color:var(--gold-bright);font-weight:600}
 .upgradeKey{position:absolute;top:14px;right:14px;font-size:9px;color:var(--muted);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:1px 6px}
+.autoMarkWrap{position:absolute;top:11px;right:38px;display:inline-flex;align-items:center;gap:5px;font-size:7px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);cursor:pointer;pointer-events:auto;transition:color .15s ease}
+.autoMarkWrap:hover{color:var(--gold-bright)}
+.autoMarkInput{position:relative;appearance:none;-webkit-appearance:none;margin:0;width:17px;height:17px;flex:0 0 17px;border:1.5px solid rgba(240,207,160,.45);border-radius:4px;background:rgba(8,6,12,.6);cursor:pointer;pointer-events:auto;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.autoMarkInput:hover{border-color:var(--gold-bright)}
+.autoMarkInput:checked{background:var(--accent);border-color:var(--gold-bright);box-shadow:0 0 10px var(--accent-glow)}
+.autoMarkInput:checked::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #1a1014;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.autoMarkInput:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}
 
 /* Result */
 .resultModal{max-width:720px}
@@ -181,6 +188,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   .upgradeCard p{font-size:10.5px;line-height:1.4}
   .upgradeDiff{margin-top:4px;padding-top:6px;font-size:10px}
   .upgradeKey{top:10px;right:10px}
+  .autoMarkWrap{top:9px;right:10px;gap:3px;font-size:6.5px}
+  .autoMarkInput{width:16px;height:16px;flex-basis:16px}
+  .autoMarkInput:checked::after{left:4px;top:1px;width:4px;height:8px}
   .resultStats{grid-template-columns:repeat(2,1fr);gap:8px;margin:18px 0 20px}
   .resultStat b{font-size:20px}
   .btnPrimary,.btnGhost{padding:12px 22px;font-size:10px;letter-spacing:1.5px}
@@ -236,6 +246,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   .upgradeIcon svg{width:20px;height:20px}
   .upgradeCard h3{font-size:18px}
   .upgradeKey{display:none}
+  .autoMarkWrap{top:9px;right:9px;gap:4px;font-size:6.5px}
   .footnote{font-size:9px;margin-top:10px}
 }
 @media (prefers-reduced-motion:reduce){

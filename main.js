@@ -140,10 +140,9 @@ function updateHud() {
   el.regenText.textContent = '+' + fmtNum(c.regenPerLevel * state.level) + ' HP/s';
   el.statusSkill.textContent = statusSkillLabel;
   const autoAvailable = state.cls === 'knight' && ascended;
-  if (!autoAvailable) state.autoLevel = false;
   el.hud.classList.toggle('auto-on', autoAvailable);
   el.autoLevelWrap.classList.toggle('hidden', !autoAvailable);
-  el.autoLevel.checked = !!state.autoLevel;
+  el.autoLevel.checked = state.autoUpgrade === 'skill';
   el.chamberKicker.textContent = endless ? 'Endless trial · no dawn' : 'Survive until dawn';
   el.timerText.textContent = endless ? fmtTime(state.elapsed) : fmtTime(getElapsedRemaining());
   el.survivalFill.style.width = endless ? '100%' : clamp(state.elapsed / SURVIVE_TIME * 100, 0, 100) + '%';
@@ -213,34 +212,56 @@ function renderLevelUp() {
     }
   ];
   el.upgradeChoices.innerHTML = cards.map((card, i) => `
-    <button class="upgradeCard ${card.type === 'skill' ? 'skillCard' : ''}" type="button" data-upgrade="${card.type}">
+    <div class="upgradeCard ${card.type === 'skill' ? 'skillCard' : ''}" role="button" tabindex="0" data-upgrade="${card.type}">
       <span class="upgradeKey">${i + 1}</span>
+      <label class="autoMarkWrap" title="Auto-level ${card.title} at every new level">
+        <span>Auto</span>
+        <input class="autoMarkInput" type="checkbox" data-auto="${card.type}" ${state.autoUpgrade === card.type ? 'checked' : ''} aria-label="Auto-level ${card.title}">
+      </label>
       <div class="upgradeIcon">${card.icon}</div>
       <span class="upgradeTag">${card.tag}</span>
       <h3>${card.title}</h3>
       <p>${card.desc}</p>
       <div class="upgradeDiff">${card.diff}</div>
-    </button>`).join('');
-  el.upgradeChoices.querySelectorAll('.upgradeCard').forEach(btn => {
-    btn.addEventListener('click', () => { ensureAudio(); pickUpgrade(btn.dataset.upgrade); });
+    </div>`).join('');
+  el.upgradeChoices.querySelectorAll('.upgradeCard').forEach(card => {
+    const type = card.dataset.upgrade;
+    card.addEventListener('click', e => {
+      if (e.target.closest && e.target.closest('.autoMarkWrap')) return;
+      ensureAudio(); pickUpgrade(type);
+    });
+    card.addEventListener('keydown', e => {
+      if (e.target !== card) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        ensureAudio(); pickUpgrade(type);
+      }
+    });
+    const mark = card.querySelector('.autoMarkInput');
+    mark.addEventListener('change', () => {
+      if (!state) return;
+      ensureAudio();
+      state.autoUpgrade = mark.checked ? type : null;
+      syncAutoMarks();
+      updateHud();
+    });
   });
+}
+
+function syncAutoMarks() {
+  if (!state) return;
+  el.upgradeChoices.querySelectorAll('.autoMarkInput').forEach(cb => {
+    cb.checked = state.autoUpgrade === cb.dataset.auto;
+  });
+  if (el.autoLevel) el.autoLevel.checked = state.autoUpgrade === 'skill';
 }
 
 function pickUpgrade(type) {
   if (!state || state.mode !== 'levelup') return;
-  if (type === 'damage') { state.upgrades.damage++; state.damageScale *= 1.1; }
-  else if (type === 'speed') { state.upgrades.speed++; state.attackSpeed *= 1.1; }
-  else if (type === 'skill') {
-    if (state.cls === 'knight') {
-      if (state.upgrades.skill < KNIGHT_SKILL_MAX_LEVEL) {
-        state.upgrades.skill++;
-        if (state.upgrades.skill === KNIGHT_SKILL_MAX_LEVEL) grantBattleTranceLevels(1);
-      } else {
-        grantBattleTranceLevels(1);
-      }
-    } else {
-      state.upgrades.skill++;
-    }
+  if (type === 'damage' || type === 'speed' || type === 'skill') {
+    const res = applyUpgrade(type);
+    // Reaching the skill's max level clears its auto-level mark.
+    if (res.maxed && state.autoUpgrade === type) state.autoUpgrade = null;
   } else return;
   state.pendingLevelUps = Math.max(0, state.pendingLevelUps - 1);
   sfx('pick');
@@ -353,7 +374,9 @@ el.finishBtn.addEventListener('click', () => {
 el.autoLevel.addEventListener('change', () => {
   if (!state) return;
   ensureAudio();
-  state.autoLevel = el.autoLevel.checked;
+  if (el.autoLevel.checked) state.autoUpgrade = 'skill';
+  else if (state.autoUpgrade === 'skill') state.autoUpgrade = null;
+  syncAutoMarks();
   updateHud();
 });
 
