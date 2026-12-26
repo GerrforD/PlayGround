@@ -27,11 +27,13 @@
   </section>
 
   <div class="chamberTag">
-    <span class="chamberKicker">Survive until dawn</span>
+    <span class="chamberKicker" id="chamberKicker">Survive until dawn</span>
     <strong id="timerText">05:00</strong>
     <div class="survivalBar"><div id="survivalFill"></div></div>
     <span id="enemyCount">0 enemies in the arena</span>
   </div>
+
+  <button id="finishBtn" class="finishBtn hidden" type="button">Finish</button>
 
   <section class="buildPanel">
     <div class="buildHead"><span>Current build</span><span id="buildClass">Knight</span></div>
@@ -87,6 +89,7 @@
     <p class="lede" id="resultSub"></p>
     <div class="resultStats" id="resultStats"></div>
     <div class="resultActions">
+      <button id="resultEndless" class="btnPrimary btnEndless hidden" type="button">Go Endless</button>
       <button id="resultPrimary" class="btnPrimary" type="button">Descend</button>
       <button id="resultSecondary" class="btnGhost" type="button">Choose Another Class</button>
     </div>

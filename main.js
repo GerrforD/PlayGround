@@ -60,7 +60,9 @@ const el = {
   levelOverlay: $('levelOverlay'), levelBig: $('levelBig'), levelSub: $('levelSub'), upgradeChoices: $('upgradeChoices'),
   resultOverlay: $('resultOverlay'), resultKicker: $('resultKicker'), resultTitle: $('resultTitle'),
   resultSub: $('resultSub'), resultStats: $('resultStats'), resultPrimary: $('resultPrimary'),
-  resultSecondary: $('resultSecondary'), stick: $('stick'), knob: $('knob'), dashBtn: $('dashBtn')
+  resultSecondary: $('resultSecondary'), resultEndless: $('resultEndless'),
+  chamberKicker: $('chamberKicker'), finishBtn: $('finishBtn'),
+  stick: $('stick'), knob: $('knob'), dashBtn: $('dashBtn')
 };
 
 function applyTheme() {
@@ -107,6 +109,8 @@ function onRunStarted() {
   el.startOverlay.classList.add('hidden');
   el.levelOverlay.classList.add('hidden');
   el.resultOverlay.classList.add('hidden');
+  el.resultEndless.classList.add('hidden');
+  el.finishBtn.classList.add('hidden');
   el.hud.classList.remove('hidden');
   el.floaters.innerHTML = '';
   resetCamera();
@@ -118,6 +122,7 @@ function onRunStarted() {
 function updateHud() {
   if (!state) return;
   const c = CLASSES[state.cls], p = state.player, sk = state.upgrades.skill;
+  const endless = !!state.endless;
   el.hpFill.style.width = clamp(p.hp / p.maxHp * 100, 0, 100) + '%';
   el.hpText.textContent = Math.ceil(p.hp) + ' / ' + p.maxHp;
   el.xpFill.style.width = clamp(state.xp / state.xpNeed * 100, 0, 100) + '%';
@@ -125,8 +130,11 @@ function updateHud() {
   el.levelText.textContent = state.level;
   el.regenText.textContent = '+' + (c.regenPerLevel * state.level).toFixed(1) + ' HP/s';
   el.statusSkill.textContent = c.skill.name + ' Lv ' + sk;
-  el.timerText.textContent = fmtTime(getElapsedRemaining());
-  el.survivalFill.style.width = clamp(state.elapsed / SURVIVE_TIME * 100, 0, 100) + '%';
+  el.chamberKicker.textContent = endless ? 'Endless trial · no dawn' : 'Survive until dawn';
+  el.timerText.textContent = endless ? fmtTime(state.elapsed) : fmtTime(getElapsedRemaining());
+  el.survivalFill.style.width = endless ? '100%' : clamp(state.elapsed / SURVIVE_TIME * 100, 0, 100) + '%';
+  el.hud.classList.toggle('endless', endless);
+  el.finishBtn.classList.toggle('hidden', !(endless && state.mode === 'playing'));
   const alive = state.enemies.reduce((n, e) => n + (e.dead ? 0 : 1), 0);
   el.enemyCount.textContent = alive + (alive === 1 ? ' enemy in the arena' : ' enemies in the arena');
   el.buildClass.textContent = c.name + ' · ' + c.role;
@@ -229,16 +237,27 @@ function pickUpgrade(type) {
 function finishRun(kind) {
   if (!state) return;
   const victory = kind === 'victory';
-  state.mode = victory ? 'victory' : 'dead';
-  state.resultKind = state.mode;
+  const endless = kind === 'endless';
+  const inEndless = !!state.endless;
+  state.mode = victory ? 'victory' : endless ? 'finished' : 'dead';
+  state.resultKind = victory ? 'victory' : endless ? 'endless' : 'dead';
   clearInput();
   el.levelOverlay.classList.add('hidden');
   el.hud.classList.add('hidden');
+  el.finishBtn.classList.add('hidden');
   const c = CLASSES[state.cls];
   if (victory) {
     el.resultKicker.textContent = 'Five minutes endured';
     el.resultTitle.innerHTML = 'DAWN <span>BREAKS</span>';
-    el.resultSub.textContent = c.name + ' held the arena for five full minutes. The dead fall back into the dark.';
+    el.resultSub.textContent = c.name + ' held the arena for five full minutes. The dead fall back into the dark — or press on into the endless night.';
+  } else if (endless) {
+    el.resultKicker.textContent = 'Endless trial ended';
+    el.resultTitle.innerHTML = 'THE TRIAL <span>ENDS</span>';
+    el.resultSub.textContent = c.name + ' called time on the endless dark after ' + fmtTime(state.elapsed) + ' of battle.';
+  } else if (inEndless) {
+    el.resultKicker.textContent = 'The endless dark claims another';
+    el.resultTitle.innerHTML = 'YOU HAVE <span>FALLEN</span>';
+    el.resultSub.textContent = c.name + ' fell in the endless trial after ' + fmtTime(state.elapsed) + ' of battle.';
   } else {
     el.resultKicker.textContent = 'The arena claims another';
     el.resultTitle.innerHTML = 'YOU HAVE <span>FALLEN</span>';
@@ -247,15 +266,34 @@ function finishRun(kind) {
   const stats = [
     ['Foes felled', state.kills],
     ['Final level', state.level],
-    ['Time survived', fmtTime(victory ? SURVIVE_TIME : state.elapsed)],
+    [inEndless && !victory ? 'Total time' : 'Time survived', fmtTime(victory ? SURVIVE_TIME : state.elapsed)],
     ['Skill level', 'Lv ' + state.upgrades.skill]
   ];
   el.resultStats.innerHTML = stats.map(s => '<div class="resultStat"><span>' + s[0] + '</span><b>' + s[1] + '</b></div>').join('');
+  el.resultEndless.classList.toggle('hidden', !victory);
   el.resultPrimary.textContent = victory ? 'Play Again' : 'Rise Again';
+  el.resultPrimary.classList.toggle('btnGhost', victory);
+  el.resultPrimary.classList.toggle('btnPrimary', !victory);
   el.resultSecondary.textContent = 'Choose Another Class';
   el.resultOverlay.classList.remove('hidden');
-  sfx(victory ? 'victory' : 'death');
+  sfx(victory || endless ? 'victory' : 'death');
   updateHud();
+}
+
+function startEndless() {
+  if (!state || state.mode !== 'victory') return;
+  ensureAudio();
+  clearInput();
+  state.endless = true;
+  state.mode = 'playing';
+  state.spawnTimer = 0;
+  state.player.inv = Math.max(state.player.inv, 0.65);
+  state.player.atkCd = Math.max(state.player.atkCd, 0.12);
+  el.resultOverlay.classList.add('hidden');
+  el.resultEndless.classList.add('hidden');
+  el.hud.classList.remove('hidden');
+  updateHud();
+  sfx('start');
 }
 
 function showStartScreen() {
@@ -280,6 +318,12 @@ el.resultPrimary.addEventListener('click', () => {
   startRun(state.cls);
 });
 el.resultSecondary.addEventListener('click', () => showStartScreen());
+el.resultEndless.addEventListener('click', () => startEndless());
+el.finishBtn.addEventListener('click', () => {
+  if (!state || state.mode !== 'playing' || !state.endless) return;
+  ensureAudio();
+  finishRun('endless');
+});
 
 // ---------- Keyboard ----------
 addEventListener('keydown', e => {
@@ -299,7 +343,7 @@ addEventListener('keydown', e => {
     }
     return;
   }
-  if (state && (state.mode === 'victory' || state.mode === 'dead')) {
+  if (state && (state.mode === 'victory' || state.mode === 'dead' || state.mode === 'finished')) {
     if (code === 'Enter' && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) {
       e.preventDefault();
       el.resultPrimary.click();
