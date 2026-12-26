@@ -12,6 +12,8 @@ const ENEMY_DAMAGE_MULT = 2;        // enemy damage doubled
 const ENEMY_ATTACK_CD = ENEMY_ATTACK_INTERVAL * SIM_SCALE; // 0.1875 sim seconds
 const KNIGHT_LIFESTEAL_PER_LEVEL = 0.05;        // Bloodthirst: +5% heal per skill level
 const KNIGHT_BLADE_FURY_CHANCE_PER_LEVEL = 0.03; // +3% chance per level to unleash Blade Fury when struck
+const KNIGHT_SKILL_MAX_LEVEL = 35;               // Bloodthirst caps at Lv 35, then becomes Battle Trance
+const BATTLE_TRANCE_BONUS_PER_LEVEL = 0.05;      // Battle Trance: +5% damage and attack speed per level
 const BLADE_FURY_SPIN_PERIOD = 0.3;              // one full sword orbit around the Knight, in sim seconds
 const BLADE_FURY_LIFESTEAL = 0.30;               // Blade Fury heals for 30% of damage dealt
 
@@ -30,7 +32,7 @@ const CLASSES = {
     hp: 185, hpPerLevel: 15, regenPerLevel: 2 / 3,
     speed: 250, dashSpeed: 900,
     attack: 'melee', damage: 26, interval: 0.40, range: 88,
-    skill: { name: 'Bloodthirst', short: 'Attacks heal for 5% of damage dealt per skill level. When hit, 3% per level chance to unleash Blade Fury, striking every foe within attack range and healing 30% of damage dealt.' }
+    skill: { name: 'Bloodthirst', short: 'Attacks heal for 5% of damage dealt per skill level. When hit, 3% per level chance to unleash Blade Fury, striking every foe within attack range and healing 30% of damage dealt. Max Lv 35 — then becomes Battle Trance: +5% damage and attack speed per level.' }
   },
   archer: {
     name: 'Archer', role: 'Ranged Hunter', icon: ICONS.archer,
@@ -95,11 +97,50 @@ function endlessSpawnPack() {
   return ENDLESS_SPAWN_MULT + Math.floor(endlessSeconds() / ENDLESS_PACK_TICK);
 }
 
+// Knight's Bloodthirst caps at Lv 35; reaching the cap replaces it with
+// Battle Trance, whose levels each grant +5% damage and attack speed.
+function isKnightAscended() {
+  return !!state && state.cls === 'knight' && state.upgrades.skill >= KNIGHT_SKILL_MAX_LEVEL;
+}
+function activeSkill() {
+  const c = CLASSES[state.cls];
+  if (isKnightAscended()) {
+    return {
+      name: 'Battle Trance',
+      level: state.upgrades.trance,
+      desc: 'Battle Trance: each level grants +5% damage and +5% attack speed. Replaces Bloodthirst at Lv 35.'
+    };
+  }
+  return { name: c.skill.name, level: state.upgrades.skill, desc: c.skill.short };
+}
+function grantBattleTranceLevels(count) {
+  if (!state || state.cls !== 'knight' || count <= 0) return;
+  state.upgrades.trance += count;
+  const mult = Math.pow(1 + BATTLE_TRANCE_BONUS_PER_LEVEL, count);
+  state.damageScale *= mult;
+  state.attackSpeed *= mult;
+}
+
 function skillInfo() {
   const c = CLASSES[state.cls];
   const sk = state.upgrades.skill;
   if (state.cls === 'knight') {
+    if (isKnightAscended()) {
+      const tr = state.upgrades.trance;
+      return {
+        short: 'Battle Trance: +' + (tr * 5) + '% damage and attack speed',
+        cur: 'Damage & attack speed +' + (tr * 5) + '%',
+        next: 'Damage & attack speed +' + ((tr + 1) * 5) + '%'
+      };
+    }
     const heal = sk * 5, chance = sk * 3;
+    if (sk >= KNIGHT_SKILL_MAX_LEVEL - 1) {
+      return {
+        short: 'Heal ' + heal + '% of damage dealt · Blade Fury ' + chance + '% on hit, 30% lifesteal',
+        cur: 'Heal ' + heal + '% · Blade Fury ' + chance + '% on hit taken',
+        next: 'Transforms into Battle Trance Lv 1: +5% damage & attack speed'
+      };
+    }
     return {
       short: 'Heal ' + heal + '% of damage dealt · Blade Fury ' + chance + '% on hit, 30% lifesteal',
       cur: 'Heal ' + heal + '% · Blade Fury ' + chance + '% on hit taken (30% lifesteal)',
@@ -136,7 +177,8 @@ function startRun(clsKey) {
     cls: clsKey, mode: 'playing', elapsed: 0, spawnTimer: 0, spawnCount: 0,
     endless: false,
     level: 1, xp: 0, xpNeed: xpForLevel(1), pendingLevelUps: 0,
-    damageScale: 1, attackSpeed: 1, upgrades: { damage: 0, speed: 0, skill: 0 },
+    autoLevel: false,
+    damageScale: 1, attackSpeed: 1, upgrades: { damage: 0, speed: 0, skill: 0, trance: 0 },
     kills: 0, enemies: [], projectiles: [], slashes: [], explosions: [], particles: [],
     afterimages: [], nextId: 1, targetId: null, shake: 0, player: p
   };
@@ -245,10 +287,15 @@ function gainXp(amount) {
   const c = CLASSES[state.cls];
   const p = state.player;
   let gained = false;
+  // Auto-level: once Battle Trance is unlocked, every new level's skill point
+  // is credited straight into it without pausing for the upgrade overlay.
+  const autoSkill = state.autoLevel && state.cls === 'knight' && isKnightAscended();
+  let autoLevels = 0;
   while (state.xp >= state.xpNeed) {
     state.xp -= state.xpNeed;
     state.level++;
-    state.pendingLevelUps++;
+    if (autoSkill) autoLevels++;
+    else state.pendingLevelUps++;
     state.xpNeed = xpForLevel(state.level);
     p.maxHp += c.hpPerLevel;
     p.hp = Math.min(p.maxHp, p.hp + c.hpPerLevel);
@@ -257,8 +304,15 @@ function gainXp(amount) {
   if (gained) {
     burst(p.x, p.y - 8, 26, c.color, 180, 3.2, 0.8, { up: true, glow: true });
     state.explosions.push({ x: p.x, y: p.y - 4, maxR: 92, life: 0.45, maxLife: 0.45, color: c.color });
-    if (state.mode === 'playing') openLevelUp();
-    else if (state.mode === 'levelup') refreshLevelUp();
+    if (autoLevels > 0) {
+      grantBattleTranceLevels(autoLevels);
+      spawnFloater(p.x, p.y - 48, 'BATTLE TRANCE Lv ' + state.upgrades.trance, '#ffd88f', 'blade');
+      sfx('pick');
+    }
+    if (state.pendingLevelUps > 0) {
+      if (state.mode === 'playing') openLevelUp();
+      else if (state.mode === 'levelup') refreshLevelUp();
+    }
   }
 }
 
@@ -278,7 +332,7 @@ function dealDamage(e, amount, source) {
   burst(e.x, e.y - (e.type === 'shade' ? 8 : 14), source === 'splash' ? 5 : 4,
     source === 'splash' ? '#b791f4' : source === 'bladeFury' ? '#f0b063' : '#ffd08a', 95, 2.4, 0.35);
 
-  if (state.cls === 'knight' && source === 'attack' && state.upgrades.skill > 0) {
+  if (state.cls === 'knight' && source === 'attack' && state.upgrades.skill > 0 && !isKnightAscended()) {
     const heal = dmg * KNIGHT_LIFESTEAL_PER_LEVEL * state.upgrades.skill;
     const p = state.player;
     if (heal > 0) {
@@ -359,7 +413,7 @@ function damagePlayer(amount) {
     burst(p.x, p.y - 10, 34, CLASSES[state.cls].color, 200, 3.4, 0.8, { up: true });
     sfx('death');
     finishRun('dead');
-  } else if (state.cls === 'knight' && state.upgrades.skill > 0 &&
+  } else if (state.cls === 'knight' && state.upgrades.skill > 0 && !isKnightAscended() &&
              Math.random() < KNIGHT_BLADE_FURY_CHANCE_PER_LEVEL * state.upgrades.skill) {
     bladeFury();
   }

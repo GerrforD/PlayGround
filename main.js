@@ -62,6 +62,7 @@ const el = {
   resultSub: $('resultSub'), resultStats: $('resultStats'), resultPrimary: $('resultPrimary'),
   resultSecondary: $('resultSecondary'), resultEndless: $('resultEndless'),
   chamberKicker: $('chamberKicker'), finishBtn: $('finishBtn'),
+  autoLevelWrap: $('autoLevelWrap'), autoLevel: $('autoLevel'),
   stick: $('stick'), knob: $('knob'), dashBtn: $('dashBtn'), touch: $('touch')
 };
 
@@ -121,7 +122,8 @@ function onRunStarted() {
 
 function updateHud() {
   if (!state) return;
-  const c = CLASSES[state.cls], p = state.player, sk = state.upgrades.skill;
+  const c = CLASSES[state.cls], p = state.player;
+  const active = activeSkill();
   const endless = !!state.endless;
   el.hpFill.style.width = clamp(p.hp / p.maxHp * 100, 0, 100) + '%';
   el.hpText.textContent = Math.ceil(p.hp) + ' / ' + p.maxHp;
@@ -129,7 +131,11 @@ function updateHud() {
   el.xpText.textContent = Math.floor(state.xp) + ' / ' + state.xpNeed + ' XP';
   el.levelText.textContent = state.level;
   el.regenText.textContent = '+' + fmtNum(c.regenPerLevel * state.level) + ' HP/s';
-  el.statusSkill.textContent = c.skill.name + ' Lv ' + sk;
+  el.statusSkill.textContent = active.name + ' Lv ' + active.level;
+  const autoAvailable = state.cls === 'knight' && isKnightAscended();
+  if (!autoAvailable) state.autoLevel = false;
+  el.autoLevelWrap.classList.toggle('hidden', !autoAvailable);
+  el.autoLevel.checked = !!state.autoLevel;
   el.chamberKicker.textContent = endless ? 'Endless trial · no dawn' : 'Survive until dawn';
   el.timerText.textContent = endless ? fmtTime(state.elapsed) : fmtTime(getElapsedRemaining());
   el.survivalFill.style.width = endless ? '100%' : clamp(state.elapsed / SURVIVE_TIME * 100, 0, 100) + '%';
@@ -140,8 +146,8 @@ function updateHud() {
   el.buildClass.textContent = c.name + ' · ' + c.role;
   el.mightStat.textContent = 'Damage +' + Math.round((state.damageScale - 1) * 100) + '%';
   el.hasteStat.textContent = 'Atk speed +' + Math.round((state.attackSpeed - 1) * 100) + '%';
-  el.skillLvStat.textContent = c.skill.name + ' Lv ' + sk;
-  el.skillStat.innerHTML = '<b>' + c.skill.name + '</b> — ' + skillInfo().short;
+  el.skillLvStat.textContent = active.name + ' Lv ' + active.level;
+  el.skillStat.innerHTML = '<b>' + active.name + '</b> — ' + skillInfo().short;
   el.dashBtn.classList.toggle('cooling', p.dashCd > 0);
 }
 
@@ -176,7 +182,7 @@ function refreshLevelUp() {
 }
 
 function renderLevelUp() {
-  const c = CLASSES[state.cls], sk = state.upgrades.skill, info = skillInfo();
+  const c = CLASSES[state.cls], info = skillInfo(), active = activeSkill();
   el.levelBig.textContent = state.level;
   el.levelSub.textContent = state.pendingLevelUps > 1
     ? 'Choose a blessing — ' + state.pendingLevelUps + ' awakenings await.'
@@ -193,8 +199,8 @@ function renderLevelUp() {
       diff: '<span>Attack speed multiplier</span> <b>×' + state.attackSpeed.toFixed(2) + ' → ×' + (state.attackSpeed * 1.1).toFixed(2) + '</b>'
     },
     {
-      type: 'skill', icon: c.icon, tag: 'Class skill · Lv ' + sk + ' → ' + (sk + 1), title: c.skill.name,
-      desc: c.skill.short,
+      type: 'skill', icon: c.icon, tag: 'Class skill · Lv ' + active.level + ' → ' + (active.level + 1), title: active.name,
+      desc: active.desc,
       diff: '<span>' + info.cur + '</span><br><b>' + info.next + '</b>'
     }
   ];
@@ -216,8 +222,18 @@ function pickUpgrade(type) {
   if (!state || state.mode !== 'levelup') return;
   if (type === 'damage') { state.upgrades.damage++; state.damageScale *= 1.1; }
   else if (type === 'speed') { state.upgrades.speed++; state.attackSpeed *= 1.1; }
-  else if (type === 'skill') { state.upgrades.skill++; }
-  else return;
+  else if (type === 'skill') {
+    if (state.cls === 'knight') {
+      if (state.upgrades.skill < KNIGHT_SKILL_MAX_LEVEL) {
+        state.upgrades.skill++;
+        if (state.upgrades.skill === KNIGHT_SKILL_MAX_LEVEL) grantBattleTranceLevels(1);
+      } else {
+        grantBattleTranceLevels(1);
+      }
+    } else {
+      state.upgrades.skill++;
+    }
+  } else return;
   state.pendingLevelUps = Math.max(0, state.pendingLevelUps - 1);
   sfx('pick');
   if (state.pendingLevelUps > 0) {
@@ -323,6 +339,12 @@ el.finishBtn.addEventListener('click', () => {
   if (!state || state.mode !== 'playing' || !state.endless) return;
   ensureAudio();
   finishRun('endless');
+});
+el.autoLevel.addEventListener('change', () => {
+  if (!state) return;
+  ensureAudio();
+  state.autoLevel = el.autoLevel.checked;
+  updateHud();
 });
 
 // ---------- Keyboard ----------
