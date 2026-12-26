@@ -62,7 +62,7 @@ const el = {
   resultSub: $('resultSub'), resultStats: $('resultStats'), resultPrimary: $('resultPrimary'),
   resultSecondary: $('resultSecondary'), resultEndless: $('resultEndless'),
   chamberKicker: $('chamberKicker'), finishBtn: $('finishBtn'),
-  stick: $('stick'), knob: $('knob'), dashBtn: $('dashBtn')
+  stick: $('stick'), knob: $('knob'), dashBtn: $('dashBtn'), touch: $('touch')
 };
 
 function applyTheme() {
@@ -361,45 +361,74 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { clearInput(); });
 
 // ---------- Touch controls ----------
+// The stick is a floating joystick: hidden until a touch starts on open play
+// space, then it appears centred under the finger and vanishes on release.
 function resetStickVisual() {
   if (el.knob) el.knob.style.transform = 'translate(0px,0px)';
+  if (el.stick) el.stick.classList.remove('active');
 }
 let stickPointer = null;
+let stickAnchorX = 0, stickAnchorY = 0;
+const STICK_REACH = 39; // knob travel in px (33% of the 118px base radius)
 function setStickFromPointer(e) {
-  const r = el.stick.getBoundingClientRect();
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  let dx = e.clientX - cx, dy = e.clientY - cy;
-  const rad = r.width * 0.33;
+  let dx = e.clientX - stickAnchorX, dy = e.clientY - stickAnchorY;
   const l = Math.hypot(dx, dy);
-  if (l > rad) { dx *= rad / l; dy *= rad / l; }
+  if (l > STICK_REACH) { dx *= STICK_REACH / l; dy *= STICK_REACH / l; }
   el.knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
-  stick.x = dx / rad;
-  stick.y = dy / rad;
+  stick.x = dx / STICK_REACH;
+  stick.y = dy / STICK_REACH;
 }
-el.stick.addEventListener('pointerdown', e => {
-  if (!state || state.mode !== 'playing') return;
-  e.preventDefault();
+// HUD panels ignore pointer events so touches pass through to the canvas;
+// hit-test the visible interface boxes so a touch there never spawns the stick.
+function pointOverUi(x, y) {
+  const sels = ['.statusPanel', '.buildPanel', '.controlsHint', '#finishBtn', '#dashBtn', '.chamberTag > *', 'button'];
+  for (const sel of sels) {
+    for (const node of document.querySelectorAll(sel)) {
+      const cs = getComputedStyle(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = node.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+    }
+  }
+  return false;
+}
+addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  if (!state || state.mode !== 'playing' || el.hud.classList.contains('hidden')) return;
+  if (el.touch.getClientRects().length === 0) return;
+  if (stick.active) return;
+  if (e.target && e.target.closest && e.target.closest('button, a, input, select, textarea, .overlay, .modal')) return;
+  if (pointOverUi(e.clientX, e.clientY)) return;
   ensureAudio();
+  e.preventDefault();
   stick.active = true;
   stick.id = e.pointerId;
   stickPointer = e.pointerId;
-  try { el.stick.setPointerCapture(e.pointerId); } catch (_) {}
-  setStickFromPointer(e);
-});
-el.stick.addEventListener('pointermove', e => {
+  stickAnchorX = e.clientX;
+  stickAnchorY = e.clientY;
+  stick.x = 0; stick.y = 0;
+  el.knob.style.transform = 'translate(0px,0px)';
+  el.stick.style.left = e.clientX + 'px';
+  el.stick.style.top = e.clientY + 'px';
+  el.stick.classList.add('active');
+  try { if (e.target && e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId); } catch (_) {}
+}, { passive: false });
+addEventListener('pointermove', e => {
   if (stick.active && e.pointerId === stickPointer) setStickFromPointer(e);
 });
 function endStick(e) {
-  if (stick.active && (stickPointer == null || !e || e.pointerId === stickPointer)) {
-    stick.active = false;
-    stick.x = 0; stick.y = 0;
-    stickPointer = null;
-    resetStickVisual();
-  }
+  if (!stick.active) return;
+  if (e && e.pointerId !== undefined && e.pointerId !== stickPointer) return;
+  stick.active = false;
+  stick.x = 0; stick.y = 0;
+  stick.id = null;
+  stickPointer = null;
+  resetStickVisual();
 }
-el.stick.addEventListener('pointerup', endStick);
-el.stick.addEventListener('pointercancel', endStick);
-el.stick.addEventListener('lostpointercapture', endStick);
+addEventListener('pointerup', endStick);
+addEventListener('pointercancel', endStick);
+addEventListener('lostpointercapture', endStick, true);
 function touchDash(e) {
   e.preventDefault();
   ensureAudio();
