@@ -3,6 +3,8 @@ const SIM_SCALE = 0.25;       // the game world moves at one quarter speed
 const SURVIVE_TIME = 300;     // 5 real minutes to win
 const SPAWN_INTERVAL = 1;     // one enemy every real second
 const SPLASH_RATIO = 0.6;
+const ENEMY_ATTACK_SPEED_MULT = 3.5; // enemies attack 250% faster than base
+const ENEMY_ATTACK_CD = 0.9 / ENEMY_ATTACK_SPEED_MULT;
 
 const ICONS = {
   knight: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M53 7l4 4-27 27-8-8z" fill="currentColor" fill-opacity=".22"/><path d="M21 31l12 12"/><path d="M24 40L12 52"/><path d="M9 48l7 7"/><circle cx="10" cy="54" r="3" fill="currentColor"/></svg>',
@@ -159,7 +161,7 @@ function spawnEnemy(spawnT, initial) {
     speed: def.speed, damage: def.damage + Math.floor(tier * 0.5),
     xp: Math.round(def.xp * (1 + tier * 0.08)),
     spawnT: spawnT != null ? spawnT : 0.6,
-    atkCd: 0.45 + Math.random() * 0.8,
+    atkCd: (0.45 + Math.random() * 0.8) / ENEMY_ATTACK_SPEED_MULT,
     hitFlash: 0, face: 0, bob: idx * 1.71 + Math.random() * 0.4, dead: false
   });
 }
@@ -472,7 +474,7 @@ function updateEnemies(sdt, dt) {
       if (step > 0) { e.x += dx / d * step; e.y += dy / d * step; }
     }
     if (d <= contact + 5 && e.atkCd <= 0 && state.mode === 'playing') {
-      e.atkCd = 0.9;
+      e.atkCd = ENEMY_ATTACK_CD;
       damagePlayer(e.damage);
       if (state.mode !== 'playing') return;
     }
