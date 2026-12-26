@@ -10,6 +10,7 @@ const ENEMY_ATTACK_CD = 0.9 / ENEMY_ATTACK_SPEED_MULT;
 const KNIGHT_LIFESTEAL_PER_LEVEL = 0.05;        // Bloodthirst: +5% heal per skill level
 const KNIGHT_BLADE_FURY_CHANCE_PER_LEVEL = 0.03; // +3% chance per level to unleash Blade Fury when struck
 const BLADE_FURY_SPIN_PERIOD = 0.3;              // one full sword orbit around the Knight, in sim seconds
+const BLADE_FURY_LIFESTEAL = 0.30;               // Blade Fury heals for 30% of damage dealt
 
 const ICONS = {
   knight: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M53 7l4 4-27 27-8-8z" fill="currentColor" fill-opacity=".22"/><path d="M21 31l12 12"/><path d="M24 40L12 52"/><path d="M9 48l7 7"/><circle cx="10" cy="54" r="3" fill="currentColor"/></svg>',
@@ -23,15 +24,15 @@ const CLASSES = {
   knight: {
     name: 'Knight', role: 'Melee Vanguard', icon: ICONS.knight,
     color: '#e7aa62', glow: 'rgba(231,170,98,.30)', soft: 'rgba(231,170,98,.14)',
-    hp: 185, hpPerLevel: 15, regenPerLevel: 2,
+    hp: 185, hpPerLevel: 15, regenPerLevel: 2 / 3,
     speed: 250, dashSpeed: 900,
     attack: 'melee', damage: 26, interval: 0.40, range: 88,
-    skill: { name: 'Bloodthirst', short: 'Attacks heal for 5% of damage dealt per skill level. When hit, 3% per level chance to unleash Blade Fury, striking every foe within attack range.' }
+    skill: { name: 'Bloodthirst', short: 'Attacks heal for 5% of damage dealt per skill level. When hit, 3% per level chance to unleash Blade Fury, striking every foe within attack range and healing 30% of damage dealt.' }
   },
   archer: {
     name: 'Archer', role: 'Ranged Hunter', icon: ICONS.archer,
     color: '#6fd1c8', glow: 'rgba(111,209,200,.28)', soft: 'rgba(111,209,200,.13)',
-    hp: 185, hpPerLevel: 10, regenPerLevel: 1,
+    hp: 185, hpPerLevel: 10, regenPerLevel: 1 / 3,
     speed: 265, dashSpeed: 940,
     attack: 'bow', damage: 19, interval: 0.34, range: 520, projSpeed: 620,
     skill: { name: 'Far Sight', short: 'Increases auto-attack range by 10% per skill level.' }
@@ -39,7 +40,7 @@ const CLASSES = {
   mage: {
     name: 'Mage', role: 'Ranged Arcanist', icon: ICONS.mage,
     color: '#b291f2', glow: 'rgba(178,145,242,.28)', soft: 'rgba(178,145,242,.13)',
-    hp: 185, hpPerLevel: 5, regenPerLevel: 0.5,
+    hp: 185, hpPerLevel: 5, regenPerLevel: 0.5 / 3,
     speed: 238, dashSpeed: 900,
     attack: 'orb', damage: 24, interval: 0.66, range: 440, projSpeed: 430,
     splashBase: 56, splashPerLevel: 24,
@@ -58,7 +59,10 @@ let state = null;
 const keys = {};
 const stick = { x: 0, y: 0, active: false, id: null };
 
-function fmtNum(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+function fmtNum(n) {
+  if (Number.isInteger(n)) return String(n);
+  return (Math.round(n * 100) / 100).toFixed(2).replace(/0$/, '');
+}
 function fmtTime(sec) {
   const s = Math.max(0, Math.ceil(sec));
   const m = Math.floor(s / 60), r = s % 60;
@@ -80,9 +84,9 @@ function skillInfo() {
   if (state.cls === 'knight') {
     const heal = sk * 5, chance = sk * 3;
     return {
-      short: 'Heal ' + heal + '% of damage dealt · Blade Fury ' + chance + '% on hit',
-      cur: 'Heal ' + heal + '% · Blade Fury ' + chance + '% on hit taken',
-      next: 'Heal ' + (sk + 1) * 5 + '% · Blade Fury ' + (sk + 1) * 3 + '% on hit taken'
+      short: 'Heal ' + heal + '% of damage dealt · Blade Fury ' + chance + '% on hit, 30% lifesteal',
+      cur: 'Heal ' + heal + '% · Blade Fury ' + chance + '% on hit taken (30% lifesteal)',
+      next: 'Heal ' + (sk + 1) * 5 + '% · Blade Fury ' + (sk + 1) * 3 + '% on hit taken (30% lifesteal)'
     };
   }
   if (state.cls === 'archer') {
@@ -303,14 +307,30 @@ function bladeFury() {
   sfx('boom');
   const targets = state.enemies.filter(e =>
     !e.dead && e.spawnT <= 0 && Math.hypot(e.x - p.x, e.y - p.y) <= reach + e.r);
-  for (const e of targets) dealDamage(e, dmg, 'bladeFury');
+  let dealt = 0;
+  for (const e of targets) {
+    const before = Math.max(0, e.hp);
+    dealDamage(e, dmg, 'bladeFury');
+    dealt += Math.min(before, dmg);
+  }
+  // Blade Fury siphons 30% of the damage it deals back to the Knight.
+  if (dealt > 0) {
+    const heal = dealt * BLADE_FURY_LIFESTEAL;
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    if (heal >= 0.5) {
+      spawnFloater(p.x + (Math.random() - 0.5) * 20, p.y - 38, '+' + Math.round(heal), '#8fe3a4', 'heal');
+      burst(p.x, p.y - 8, 4, '#8fe3a4', 60, 2, 0.4, { up: true });
+    }
+  }
 }
 
 function damagePlayer(amount) {
   const p = state.player;
   if (!state || state.mode !== 'playing' || p.inv > 0 || p.hp <= 0) return;
   p.hp -= amount;
-  p.inv = 0.62;
+  // No shared post-hit invulnerability: every foe in reach strikes on its own
+  // cooldown, so a surrounded hero takes a hit from each attacker. `p.inv` is
+  // reserved for dash / spawn / level-up protection.
   p.hurtT = 0.3;
   state.shake = Math.max(state.shake, 9);
   spawnFloater(p.x + (Math.random() - 0.5) * 16, p.y - 36, '-' + amount, '#ff8a76', '');

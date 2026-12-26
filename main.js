@@ -128,7 +128,7 @@ function updateHud() {
   el.xpFill.style.width = clamp(state.xp / state.xpNeed * 100, 0, 100) + '%';
   el.xpText.textContent = Math.floor(state.xp) + ' / ' + state.xpNeed + ' XP';
   el.levelText.textContent = state.level;
-  el.regenText.textContent = '+' + (c.regenPerLevel * state.level).toFixed(1) + ' HP/s';
+  el.regenText.textContent = '+' + fmtNum(c.regenPerLevel * state.level) + ' HP/s';
   el.statusSkill.textContent = c.skill.name + ' Lv ' + sk;
   el.chamberKicker.textContent = endless ? 'Endless trial · no dawn' : 'Survive until dawn';
   el.timerText.textContent = endless ? fmtTime(state.elapsed) : fmtTime(getElapsedRemaining());
