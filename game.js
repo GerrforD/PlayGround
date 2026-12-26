@@ -3,6 +3,9 @@ const SIM_SCALE = 0.25;       // the game world moves at one quarter speed
 const SURVIVE_TIME = 300;     // 5 real minutes to win
 const SPAWN_INTERVAL = 1;     // one enemy every real second
 const ENDLESS_SPAWN_MULT = 2; // endless: twice the spawn speed and twice the pack size
+const ENDLESS_SCALE_TICK = 2;      // endless: +1% HP / damage / XP every 2 real seconds
+const ENDLESS_SCALE_RATE = 0.01;
+const ENDLESS_PACK_TICK = 20;      // endless: +1 enemy per wave every 20 real seconds
 const SPLASH_RATIO = 0.6;
 const ENEMY_ATTACK_INTERVAL = 0.75; // real seconds between each enemy's attacks
 const ENEMY_DAMAGE_MULT = 2;        // enemy damage doubled
@@ -76,6 +79,20 @@ function attackRange() {
   let range = c.range;
   if (c.attack === 'bow') range *= 1 + 0.10 * state.upgrades.skill;
   return range;
+}
+
+// Endless scaling clock: real seconds spent past the five-minute victory mark.
+function endlessSeconds() {
+  return state && state.endless ? Math.max(0, state.elapsed - SURVIVE_TIME) : 0;
+}
+// +1% HP, damage and XP for newly spawned foes every 2 endless seconds.
+function endlessEnemyScale() {
+  return 1 + Math.floor(endlessSeconds() / ENDLESS_SCALE_TICK) * ENDLESS_SCALE_RATE;
+}
+// One extra foe per wave every 20 endless seconds, on top of the 2x base pack.
+function endlessSpawnPack() {
+  if (!state || !state.endless) return 1;
+  return ENDLESS_SPAWN_MULT + Math.floor(endlessSeconds() / ENDLESS_PACK_TICK);
 }
 
 function skillInfo() {
@@ -166,11 +183,12 @@ function spawnEnemy(spawnT, initial) {
     if (Math.hypot(x - p.x, y - p.y) >= 125) break;
   }
   const tier = Math.floor(state.elapsed / 60);
-  const hp = Math.round(def.hp * (1 + tier * 0.10));
+  const scale = endlessEnemyScale();
+  const hp = Math.round(def.hp * (1 + tier * 0.10) * scale);
   state.enemies.push({
     id: state.nextId++, type, x, y, r: def.r, hp, maxHp: hp,
-    speed: def.speed, damage: Math.round((def.damage + Math.floor(tier * 0.5)) * ENEMY_DAMAGE_MULT),
-    xp: Math.round(def.xp * (1 + tier * 0.08)),
+    speed: def.speed, damage: Math.round((def.damage + Math.floor(tier * 0.5)) * ENEMY_DAMAGE_MULT * scale),
+    xp: Math.round(def.xp * (1 + tier * 0.08) * scale),
     spawnT: spawnT != null ? spawnT : 0.6,
     atkCd: (0.25 + Math.random() * 0.5) * SIM_SCALE,
     hitFlash: 0, face: 0, bob: idx * 1.71 + Math.random() * 0.4, dead: false
@@ -609,9 +627,10 @@ function update(dt) {
     finishRun('victory');
     return;
   }
-  // Endless mode doubles both the spawn cadence and the pack size.
+  // Endless mode doubles the spawn cadence, doubles the base pack and adds
+  // one more foe per wave every 20 endless seconds.
   const spawnRate = state.endless ? ENDLESS_SPAWN_MULT : 1;
-  const spawnPack = state.endless ? ENDLESS_SPAWN_MULT : 1;
+  const spawnPack = state.endless ? endlessSpawnPack() : 1;
   state.spawnTimer += dt * spawnRate;
   if (state.spawnTimer >= SPAWN_INTERVAL) {
     state.spawnTimer -= SPAWN_INTERVAL;
