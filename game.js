@@ -4,9 +4,9 @@ const SURVIVE_TIME = 300;     // 5 real minutes to win
 const SPAWN_INTERVAL = 1;     // one enemy every real second
 const ENDLESS_SPAWN_MULT = 2; // endless: twice the spawn speed and twice the pack size
 const SPLASH_RATIO = 0.6;
-const ENEMY_ATTACK_SPEED_MULT = 7; // +250% boost, then doubled again
-const ENEMY_DAMAGE_MULT = 2;       // enemy damage doubled
-const ENEMY_ATTACK_CD = 0.9 / ENEMY_ATTACK_SPEED_MULT;
+const ENEMY_ATTACK_INTERVAL = 0.75; // real seconds between each enemy's attacks
+const ENEMY_DAMAGE_MULT = 2;        // enemy damage doubled
+const ENEMY_ATTACK_CD = ENEMY_ATTACK_INTERVAL * SIM_SCALE; // 0.1875 sim seconds
 const KNIGHT_LIFESTEAL_PER_LEVEL = 0.05;        // Bloodthirst: +5% heal per skill level
 const KNIGHT_BLADE_FURY_CHANCE_PER_LEVEL = 0.03; // +3% chance per level to unleash Blade Fury when struck
 const BLADE_FURY_SPIN_PERIOD = 0.3;              // one full sword orbit around the Knight, in sim seconds
@@ -172,7 +172,7 @@ function spawnEnemy(spawnT, initial) {
     speed: def.speed, damage: Math.round((def.damage + Math.floor(tier * 0.5)) * ENEMY_DAMAGE_MULT),
     xp: Math.round(def.xp * (1 + tier * 0.08)),
     spawnT: spawnT != null ? spawnT : 0.6,
-    atkCd: (0.45 + Math.random() * 0.8) / ENEMY_ATTACK_SPEED_MULT,
+    atkCd: (0.25 + Math.random() * 0.5) * SIM_SCALE,
     hitFlash: 0, face: 0, bob: idx * 1.71 + Math.random() * 0.4, dead: false
   });
 }
