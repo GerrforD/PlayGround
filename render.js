@@ -470,30 +470,84 @@ function drawReticle() {
   ctx.restore();
 }
 
+function drawBladeFuryFx(s, k) {
+  const p = state && state.player;
+  const cx = p ? p.x : s.x, cy = p ? p.y : s.y;
+  const prog = 1 - k;
+  const ang = s.a + prog * TAU * (s.maxLife / BLADE_FURY_SPIN_PERIOD);
+  const R = s.radius || 56;
+  const fade = Math.min(1, k * 2.6);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalCompositeOperation = 'lighter';
+  // Rotating afterglow behind the blade
+  const span = 2.0, segs = 18;
+  for (let i = 0; i < segs; i++) {
+    const t0 = i / segs, t1 = (i + 1) / segs;
+    const a0 = ang - span * t1, a1 = ang - span * t0;
+    ctx.strokeStyle = rgba(s.color, fade * 0.55 * (1 - t0) * (1 - t0));
+    ctx.lineWidth = (1 - t0) * 10 + 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, R, a0, a1); ctx.stroke();
+  }
+  ctx.strokeStyle = rgba(s.color, fade * 0.14);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
+  // The sweeping blade, held tangentially to its orbit
+  ctx.save();
+  ctx.rotate(ang);
+  ctx.translate(R, 0);
+  ctx.rotate(Math.PI / 2);
+  const halo = ctx.createRadialGradient(16, 0, 2, 16, 0, 46);
+  halo.addColorStop(0, rgba(s.color, 0.38 * fade));
+  halo.addColorStop(0.55, rgba(s.color, 0.14 * fade));
+  halo.addColorStop(1, rgba(s.color, 0));
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(16, 0, 46, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = fade;
+  // grip, pommel and crossguard
+  ctx.fillStyle = '#6f4c3a';
+  rrect(ctx, -18, -2.6, 15, 5.2, 2); ctx.fill();
+  ctx.fillStyle = '#f0c587';
+  ctx.beginPath(); ctx.arc(-20, 0, 3.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#d7a35f';
+  rrect(ctx, -4, -7.5, 5.5, 15, 2.2); ctx.fill();
+  // blade
+  const bg = ctx.createLinearGradient(2, 0, 47, 0);
+  bg.addColorStop(0, '#cfc9bf');
+  bg.addColorStop(0.55, '#f6efdf');
+  bg.addColorStop(1, '#ffe2ad');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(2, -4.2);
+  ctx.lineTo(36, -3.4);
+  ctx.lineTo(47, 0);
+  ctx.lineTo(36, 3.4);
+  ctx.lineTo(2, 4.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,244,214,.95)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(43, 0); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
 function drawSlashes() {
   if (!state || !state.slashes) return;
   ctx.save();
   for (const s of state.slashes) {
     const k = clamp(s.life / s.maxLife, 0, 1);
+    if (s.kind === 'bladeFury') {
+      drawBladeFuryFx(s, k);
+      continue;
+    }
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a);
     ctx.globalCompositeOperation = 'lighter';
-    if (s.kind === 'nova') {
-      const r = s.range * (0.45 + 0.55 * easeOut(1 - k));
-      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
-      g.addColorStop(0, rgba(s.color, 0));
-      g.addColorStop(0.72, rgba(s.color, k * 0.20));
-      g.addColorStop(1, rgba(s.color, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-      ctx.strokeStyle = rgba(s.color, k * 0.9);
-      ctx.lineWidth = 5 * k + 2;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = rgba('#fff0d0', k * 0.65);
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, TAU); ctx.stroke();
-    } else if (s.kind === 'cast') {
+    if (s.kind === 'cast') {
       const r = s.range + (1 - k) * 26;
       ctx.strokeStyle = rgba(s.color, k * 0.65);
       ctx.lineWidth = 3 * k + 1;
