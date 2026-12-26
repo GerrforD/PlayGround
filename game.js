@@ -5,6 +5,8 @@ const SPAWN_INTERVAL = 1;     // one enemy every real second
 const SPLASH_RATIO = 0.6;
 const ENEMY_ATTACK_SPEED_MULT = 3.5; // enemies attack 250% faster than base
 const ENEMY_ATTACK_CD = 0.9 / ENEMY_ATTACK_SPEED_MULT;
+const KNIGHT_LIFESTEAL_PER_LEVEL = 0.05;        // Bloodthirst: +5% heal per skill level
+const KNIGHT_RIPOSTE_CHANCE_PER_LEVEL = 0.03;   // +3% chance per level to blast nearby foes when struck
 
 const ICONS = {
   knight: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M53 7l4 4-27 27-8-8z" fill="currentColor" fill-opacity=".22"/><path d="M21 31l12 12"/><path d="M24 40L12 52"/><path d="M9 48l7 7"/><circle cx="10" cy="54" r="3" fill="currentColor"/></svg>',
@@ -21,7 +23,7 @@ const CLASSES = {
     hp: 185, hpPerLevel: 15, regenPerLevel: 2,
     speed: 250, dashSpeed: 900,
     attack: 'melee', damage: 26, interval: 0.40, range: 88,
-    skill: { name: 'Bloodthirst', short: 'Attacks heal you for 10% of the damage dealt per skill level.' }
+    skill: { name: 'Bloodthirst', short: 'Attacks heal for 5% of damage dealt per skill level. When hit, 3% per level chance to strike every foe within your attack range.' }
   },
   archer: {
     name: 'Archer', role: 'Ranged Hunter', icon: ICONS.archer,
@@ -73,10 +75,11 @@ function skillInfo() {
   const c = CLASSES[state.cls];
   const sk = state.upgrades.skill;
   if (state.cls === 'knight') {
+    const heal = sk * 5, chance = sk * 3;
     return {
-      short: 'Heal ' + sk * 10 + '% of damage dealt',
-      cur: 'Heal ' + sk * 10 + '% of attack damage',
-      next: 'Heal ' + (sk + 1) * 10 + '% of attack damage'
+      short: 'Heal ' + heal + '% of damage dealt · ' + chance + '% riposte on hit',
+      cur: 'Heal ' + heal + '% · Riposte ' + chance + '% on hit taken',
+      next: 'Heal ' + (sk + 1) * 5 + '% · Riposte ' + (sk + 1) * 3 + '% on hit taken'
     };
   }
   if (state.cls === 'archer') {
@@ -243,14 +246,14 @@ function dealDamage(e, amount, source) {
     e.x + (Math.random() - 0.5) * 16,
     e.y - (e.type === 'warden' ? 58 : e.type === 'brute' ? 44 : 26),
     String(Math.max(1, Math.round(dmg))),
-    source === 'splash' ? '#d9b4ff' : '#fff0d2',
+    source === 'splash' ? '#d9b4ff' : source === 'nova' ? '#ffd27a' : '#fff0d2',
     source === 'splash' ? 'small' : ''
   );
   burst(e.x, e.y - (e.type === 'shade' ? 8 : 14), source === 'splash' ? 5 : 4,
-    source === 'splash' ? '#b791f4' : '#ffd08a', 95, 2.4, 0.35);
+    source === 'splash' ? '#b791f4' : source === 'nova' ? '#f0b063' : '#ffd08a', 95, 2.4, 0.35);
 
   if (state.cls === 'knight' && source === 'attack' && state.upgrades.skill > 0) {
-    const heal = dmg * 0.10 * state.upgrades.skill;
+    const heal = dmg * KNIGHT_LIFESTEAL_PER_LEVEL * state.upgrades.skill;
     const p = state.player;
     if (heal > 0) {
       p.hp = Math.min(p.maxHp, p.hp + heal);
@@ -278,6 +281,24 @@ function killEnemy(e) {
   gainXp(e.xp);
 }
 
+// Bloodthirst riposte: when the Knight is struck, a skill-level chance to cleave
+// every enemy within his attack range around him.
+function knightRiposte() {
+  const p = state.player;
+  const cls = CLASSES.knight;
+  const reach = cls.range;
+  const dmg = cls.damage * state.damageScale;
+  state.slashes.push({ x: p.x, y: p.y, a: 0, life: 0.36, maxLife: 0.36, kind: 'nova', range: reach + 12, color: cls.color });
+  state.explosions.push({ x: p.x, y: p.y, maxR: reach + 14, life: 0.32, maxLife: 0.32, color: cls.color });
+  state.shake = Math.max(state.shake, 6);
+  burst(p.x, p.y - 6, 18, cls.color, 190, 3, 0.5, { up: true });
+  spawnFloater(p.x, p.y - 48, 'RIPOSTE', '#ffd88f', 'heal');
+  sfx('boom');
+  const targets = state.enemies.filter(e =>
+    !e.dead && e.spawnT <= 0 && Math.hypot(e.x - p.x, e.y - p.y) <= reach + e.r);
+  for (const e of targets) dealDamage(e, dmg, 'nova');
+}
+
 function damagePlayer(amount) {
   const p = state.player;
   if (!state || state.mode !== 'playing' || p.inv > 0 || p.hp <= 0) return;
@@ -293,6 +314,9 @@ function damagePlayer(amount) {
     burst(p.x, p.y - 10, 34, CLASSES[state.cls].color, 200, 3.4, 0.8, { up: true });
     sfx('death');
     finishRun('dead');
+  } else if (state.cls === 'knight' && state.upgrades.skill > 0 &&
+             Math.random() < KNIGHT_RIPOSTE_CHANCE_PER_LEVEL * state.upgrades.skill) {
+    knightRiposte();
   }
 }
 
