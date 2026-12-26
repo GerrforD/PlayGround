@@ -41,7 +41,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 
 .chamberTag{position:absolute;top:22px;right:22px;text-align:right;display:flex;flex-direction:column;gap:2px;text-shadow:0 2px 10px #000}
 #hud.endless .chamberTag{top:74px}
-.finishBtn{position:absolute;top:18px;right:22px;pointer-events:auto;padding:9px 18px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#1a1014;background:linear-gradient(180deg,#f4d5a0,#d29a58);border:1px solid #f5d9a8;box-shadow:0 8px 22px rgba(207,148,82,.34),inset 0 1px rgba(255,255,255,.45);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+#hud.auto-on .chamberTag{top:56px}
+#hud.endless.auto-on .chamberTag{top:90px}
+.topActions{position:absolute;top:18px;right:22px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+.topActions > *{pointer-events:auto}
+.finishBtn{padding:9px 18px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#1a1014;background:linear-gradient(180deg,#f4d5a0,#d29a58);border:1px solid #f5d9a8;box-shadow:0 8px 22px rgba(207,148,82,.34),inset 0 1px rgba(255,255,255,.45);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
 .finishBtn:hover,.finishBtn:focus-visible{transform:translateY(-2px);box-shadow:0 12px 28px rgba(207,148,82,.46);filter:brightness(1.05);outline:none}
 .finishBtn:active{transform:scale(.96)}
 .chamberKicker{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--gold)}
@@ -49,7 +53,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .survivalBar{width:190px;height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0 4px auto;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
 #survivalFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#8b5a2d,#f0bd78 60%,#ffe7b8);box-shadow:0 0 12px rgba(230,166,95,.55);transition:width .15s linear}
 #enemyCount{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
-.autoToggle{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:4px 10px;border-radius:99px;background:rgba(12,9,18,.78);border:1px solid var(--line);font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--cream);pointer-events:auto;cursor:pointer;user-select:none;text-shadow:none;-webkit-tap-highlight-color:transparent;transition:border-color .15s ease,background .15s ease}
+.autoToggle{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(12,9,18,.78);border:1px solid var(--line);font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--cream);pointer-events:auto;cursor:pointer;user-select:none;text-shadow:none;-webkit-tap-highlight-color:transparent;transition:border-color .15s ease,background .15s ease}
 .autoToggle:hover{border-color:var(--gold-bright);background:rgba(24,17,31,.9)}
 .autoToggle input{margin:0;width:13px;height:13px;accent-color:#d9a566;cursor:pointer;pointer-events:auto}
 
@@ -197,14 +201,16 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #xpText{font-size:8px;min-width:62px}
   .statusMeta{font-size:8px;margin-top:3px}
   .chamberTag{top:calc(96px + env(safe-area-inset-top,0px));left:0;right:0;align-items:center;text-align:center;gap:1px}
-  #hud.endless .chamberTag{top:calc(96px + env(safe-area-inset-top,0px))}
-  .finishBtn{top:calc(8px + env(safe-area-inset-top,0px));right:8px;padding:7px 12px;font-size:9px;letter-spacing:1.5px}
+  #hud.endless .chamberTag,#hud.auto-on .chamberTag,#hud.endless.auto-on .chamberTag{top:calc(96px + env(safe-area-inset-top,0px))}
+  .topActions{top:calc(8px + env(safe-area-inset-top,0px));right:8px;gap:5px}
+  .finishBtn{padding:7px 12px;font-size:9px;letter-spacing:1.5px}
   #hud.endless .statusPanel{right:78px}
+  #hud.auto-on .statusPanel{right:104px}
   .chamberKicker{font-size:7px;letter-spacing:2.2px}
   .chamberTag strong#timerText{font-size:25px;letter-spacing:1.5px}
   .survivalBar{width:130px;height:3px;margin:3px auto 3px}
   #enemyCount{font-size:8px;letter-spacing:1px}
-  .autoToggle{margin-top:3px;padding:3px 8px;font-size:8px;letter-spacing:1px}
+  .autoToggle{padding:3px 8px;font-size:8px;letter-spacing:1px}
   .autoToggle input{width:12px;height:12px}
   .buildPanel,.controlsHint{display:none}
   .overlay{padding:14px 12px}

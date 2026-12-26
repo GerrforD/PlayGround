@@ -128,6 +128,9 @@ function updateHud() {
   const skillLabel = ascended
     ? 'Bloodthirst Lv ' + KNIGHT_SKILL_MAX_LEVEL + ' · Trance Lv ' + state.upgrades.trance
     : active.name + ' Lv ' + active.level;
+  const statusSkillLabel = ascended
+    ? 'BT Lv ' + KNIGHT_SKILL_MAX_LEVEL + ' · Trance Lv ' + state.upgrades.trance
+    : skillLabel;
   const endless = !!state.endless;
   el.hpFill.style.width = clamp(p.hp / p.maxHp * 100, 0, 100) + '%';
   el.hpText.textContent = Math.ceil(p.hp) + ' / ' + p.maxHp;
@@ -135,9 +138,10 @@ function updateHud() {
   el.xpText.textContent = Math.floor(state.xp) + ' / ' + state.xpNeed + ' XP';
   el.levelText.textContent = state.level;
   el.regenText.textContent = '+' + fmtNum(c.regenPerLevel * state.level) + ' HP/s';
-  el.statusSkill.textContent = skillLabel;
+  el.statusSkill.textContent = statusSkillLabel;
   const autoAvailable = state.cls === 'knight' && ascended;
   if (!autoAvailable) state.autoLevel = false;
+  el.hud.classList.toggle('auto-on', autoAvailable);
   el.autoLevelWrap.classList.toggle('hidden', !autoAvailable);
   el.autoLevel.checked = !!state.autoLevel;
   el.chamberKicker.textContent = endless ? 'Endless trial · no dawn' : 'Survive until dawn';
@@ -409,7 +413,7 @@ function setStickFromPointer(e) {
 // HUD panels ignore pointer events so touches pass through to the canvas;
 // hit-test the visible interface boxes so a touch there never spawns the stick.
 function pointOverUi(x, y) {
-  const sels = ['.statusPanel', '.buildPanel', '.controlsHint', '#finishBtn', '#dashBtn', '.chamberTag > *', 'button'];
+  const sels = ['.statusPanel', '.buildPanel', '.controlsHint', '#finishBtn', '#dashBtn', '.autoToggle', '.chamberTag > *', 'button'];
   for (const sel of sels) {
     for (const node of document.querySelectorAll(sel)) {
       const cs = getComputedStyle(node);
